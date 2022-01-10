@@ -44,4 +44,12 @@ As an example, here are the `encoder_transform` and `decoder_transform` for a `F
 
 More info here: [compressors/baseline_compressors.py](https://github.com/kedartatwawadi/stanford_compression_library/blob/main/compressors/baseline_compressors.py)
 
-## 
+## Getting Started
+
+To understand the library, here is a roadmap which might be useful:
+1. [core/data_compressor.py](https://github.com/kedartatwawadi/stanford_compression_library/blob/main/core/data_compressor.py): Start by looking at the structure of the `DataCompressor` object . When implementing a compression algorithm, all one has to define are the `encoder_transform` and `decoder_transform`. 
+2. [compressors/baseline_compressors.py](https://github.com/kedartatwawadi/stanford_compression_library/blob/main/compressors/baseline_compressors.py): To get a sense of how to implement compression algorithms. Start with the `FixedBitwidthCompressor`
+3. The previous file should lead you to look at different `DataTransformer`s. All the best! 
+
+
+ 
