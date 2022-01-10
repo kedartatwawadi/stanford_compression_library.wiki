@@ -7,7 +7,7 @@ The goals of SCL are:
 - More Selfishly, to understand these algorithms better :) 
 
 
-## How to go about understanding the library? 
+## Short Library Intro
 The Library consists of 3 main objects. `DataStream`, `Datatransformer` and `DataCompressor`
 - **DataStreams:** As the name suggests these are wrappers to represent input/output (and intermediate streams). Some examples of `DataStream` objects are: `BitsStream` -> each entry is 0/1. `UintDataStream` -> each entry is an unsigned int. 
 - **DataTransformer:** `DataTransformers` take in as input a `DataStream` and output another `DataStream`. For example: `BitstringToBitsTransformer` splits each input (of the input `DataStream` of type `BitstringDataStream`) to bits. 
@@ -42,3 +42,6 @@ As an example, here are the `encoder_transform` and `decoder_transform` for a `F
         )
 ```
 
+More info here: [compressors/baseline_compressors.py](https://github.com/kedartatwawadi/stanford_compression_library/blob/main/compressors/baseline_compressors.py)
+
+## 
