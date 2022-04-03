@@ -22,7 +22,7 @@ Along with with computationally efficient there are lots of desirable properties
 
 # Theoretical Arithmetic coding
 The core idea of Arithmetic coding can be explained using the following two steps: 
-1. **STEP I: ** Represent the entire input sequence as an interval `[low, high)` within the interval `[0,1]`
+1. **STEP I:** Represent the entire input sequence as an interval `[low, high)` within the interval `[0,1]`
 ```
 |----------------[.......)------------|
 0               low     high          1 
