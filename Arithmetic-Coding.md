@@ -21,4 +21,9 @@ Along with with computationally efficient there are lots of desirable properties
 2. `model/coding separation` -> As Arithmetic coding is optimal in essentially any scenario, it separates the compression problem into two parts.. coming up with a *model* .. or a distribution for the data, and secondly encoding data using the distribution. Because of optimality of arithmetic coding, for a lot of purposes we can focus on the task of thinking about the *model* for the data
 
 # Theoretical Arithmetic coding
-The core idea of Arithmetic coding is to represent 
+The core idea of Arithmetic coding can be explained using the following two steps: 
+1. **STEP I: ** Represent the entire input sequence as an interval `[low, high)` within the interval `[0,1]`
+```
+|----------------[.......)------------|
+0               low     high          1 
+```
