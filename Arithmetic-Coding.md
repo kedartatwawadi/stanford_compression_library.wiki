@@ -21,9 +21,17 @@ Along with with computationally efficient there are lots of desirable properties
 2. `model/coding separation` -> As Arithmetic coding is optimal in essentially any scenario, it separates the compression problem into two parts.. coming up with a *model* .. or a distribution for the data, and secondly encoding data using the distribution. Because of optimality of arithmetic coding, for a lot of purposes we can focus on the task of thinking about the *model* for the data
 
 # Theoretical Arithmetic coding
-The core idea of Arithmetic coding can be explained using the following two steps: 
+The core idea of Arithmetic encoding can be explained using the following two steps: 
 1. **STEP I:** Represent the entire input sequence as an interval `[low, high)` within the interval `[0,1]`
 ```
 |----------------[.......)------------|
 0               low     high          1 
 ```
+2. **Step II:** Represent the `[low, high)` range using a single floating point number (the `state`) within the range which has a short binary expansion. 
+For example, for `low = 0.1, high  = 0.6`. One possibility for the state is `state = 0.25 ~ 0.01b`. As the `state = 0.01b` the final arithmetic code for the input becomes `01` 
+
+```
+log <= state < high
+```
+
+The decoder then has to perform the reverse operation to infer the input data. We will next try to understand how to decide the interval and then how to represent this interval using bits.
