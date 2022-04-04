@@ -35,3 +35,43 @@ log <= state < high
 ```
 
 The decoder then has to perform the reverse operation to infer the input data. We will next try to understand how to decide the interval and then how to represent this interval using bits.
+
+
+## STEP I -> getting the [low, high) range
+*NOTE: For this discussion we are going to assume we have infinite precision, and that we can represent any floating point number exactly*
+The process the get the `[low, high)` range corresponding to the input is also known as the *cake cutting* method. It will be obvious why so!
+
+We start with `low=0, high=1`, and then proceed to recursively cut the interval into smaller intervals based on the input symbols. The code block to do this is given below: Lets take a concrete example, as this would be much more clear that way. 
+
+```
+from core.prob_dist import ProbabilityDist
+
+# define a sample distribution
+prob = ProbabilityDist({'A': 0.2, 'B': 0.4, 'C': 0.4})
+
+# define a sample input
+data = DataBlock(['B', 'A', 'C', 'B'])
+```
+
+The code block to recursively compute the `low, high` range is given below:
+```python
+# initalize low, high values
+low, high = 0.0, 1.0
+
+# recursively shrink the range
+for s in data.data_list:
+    rng = (high - low)
+    low = low + prob.cumulative_prob_dict[s]*rng
+    high = low + prob.probability(s)*rng
+```
+
+As one ca see from the python snippet above: 
+1. We 
+
+```
+initial range: low 0.0000, high: 1.0000
+0: symbol B, low 0.2000, high: 0.6000
+1: symbol A, low 0.2000, high: 0.2800
+2: symbol C, low 0.2480, high: 0.2800
+3: symbol B, low 0.2544, high: 0.2672
+```
