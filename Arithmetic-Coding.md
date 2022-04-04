@@ -36,9 +36,10 @@ log <= state < high
 
 The decoder then has to perform the reverse operation to infer the input data. We will next try to understand how to decide the interval and then how to represent this interval using bits.
 
-
-## STEP I: getting the [low, high) range
+## Infinite precision Arithmetic Encoder
 *NOTE: For this discussion we are going to assume we have infinite precision, and that we can represent any floating point number exactly*
+
+### STEP I: getting the [low, high) range
 The process the get the `[low, high)` range corresponding to the input is also known as the *cake cutting* method. It will be obvious why so!
 
 We start with `low=0, high=1`, and then proceed to recursively shrink the range into a smaller range based on the input symbols. The code block to do this is given below: Lets take a concrete example, as this would be much more clear that way. 
@@ -79,7 +80,7 @@ initial range: low 0.0000, high: 1.0000
 
 Notice that the final range `[0.2544, 0.2672)` losslessly represents the entire input sequence `['B', 'A', 'C', 'B']`. Thus, if the decoder knows this range, it can recover the entire sequence. 
 
-## STEP II: Communicating the range
+### STEP II: Communicating the range
 
 One way to communicate the range information is to communicate a number which lies inside the range `[0.2544, 0.2672)`. One way to achieve this is as follows:
 1. We know that `(low + high)/2` lies in the interval `[low, high)`. Thus we want to communicate this floating point number. Let us call this the `mid`. 
@@ -90,6 +91,8 @@ mid = (low + high)/2`
 
 ```python3
 from utils.bitarray_utils import float_to_bitarrays
+
+# low ~ 0.2544, high ~ 0.2672
 mid = (low + high)/2 #mid = 0.26080000000000003
 
 _,float_bitarray = float_to_bitarrays(mid, max_precision=20)
@@ -111,4 +114,20 @@ which implies:
 k >= -log2(|high - low|) + 1 
 ```
 
+In our example, we can thus calculate `k` and the `state` as: 
+```python
 
+import numpy as np
+
+#low ~ 0.2544, high ~ 0.2672
+k = np.ceil(-np.log2(high - low) + 1))
+
+# get the truncated mid-point
+_,code = float_to_bitarrays(mid, max_precision=int(k))
+# >> code = bitarray('01000010')
+# state = b0.01000010
+```
+
+Thus, the Arithmetic encoder has encoded the sequence `['B', 'A', 'C', 'B']` as `01000010`, which is just `8` bits! The decoder operations should be clear, but we will explicitly look into that in the next section. One more question here however if the Arithmetic coder explained above is any good. i.e. how well does it compress data? 
+
+## Infinite precision arithmetic decoding 
