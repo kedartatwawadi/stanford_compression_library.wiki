@@ -106,5 +106,9 @@ If we truncate the binary expansion of `mid` to `k` bits after the decimal point
 
 Thus we can calculate `k` so that `mid_k` lies in the range `[low,high)`. 
 ```
-
+(mid - mid_k) < 2^{-k} <= |high - low|/2
+which implies: 
+k >= -log2(|high - low|) + 1 
 ```
+
+
