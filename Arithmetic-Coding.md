@@ -37,11 +37,11 @@ log <= state < high
 The decoder then has to perform the reverse operation to infer the input data. We will next try to understand how to decide the interval and then how to represent this interval using bits.
 
 
-## STEP I -> getting the [low, high) range
+## STEP I: getting the [low, high) range
 *NOTE: For this discussion we are going to assume we have infinite precision, and that we can represent any floating point number exactly*
 The process the get the `[low, high)` range corresponding to the input is also known as the *cake cutting* method. It will be obvious why so!
 
-We start with `low=0, high=1`, and then proceed to recursively cut the interval into smaller intervals based on the input symbols. The code block to do this is given below: Lets take a concrete example, as this would be much more clear that way. 
+We start with `low=0, high=1`, and then proceed to recursively shrink the range into a smaller range based on the input symbols. The code block to do this is given below: Lets take a concrete example, as this would be much more clear that way. 
 
 ```python3
 from core.prob_dist import ProbabilityDist
@@ -65,8 +65,9 @@ for s in data.data_list:
     high = low + prob.probability(s)*rng
 ```
 
-As one ca see from the python snippet above: 
-1. We 
+As one can see from the python snippet above:
+1. We split the current range `rng = (high-low)` into slices which are proportional to the probability of the symbols in the distribution. For example, initially when `low=0.0, high=1.0`, the slices are `[0.0, 0.2), [0.2, 0.6), [0.6, 1.0)`, corresponding to `A, B, C` respectively. 
+2. We continue this process until we are done will all the alphabets. The progression of the `low, high` values for the sample input are shown below
 
 ```
 initial range: low 0.0000, high: 1.0000
@@ -75,3 +76,8 @@ initial range: low 0.0000, high: 1.0000
 2: symbol C, low 0.2480, high: 0.2800
 3: symbol B, low 0.2544, high: 0.2672
 ```
+
+The next step is about communicating this range in an efficient manner to the decoder!
+
+## STEP II: Communicating the range
+
