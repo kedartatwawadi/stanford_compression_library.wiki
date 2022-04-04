@@ -77,7 +77,34 @@ initial range: low 0.0000, high: 1.0000
 3: symbol B, low 0.2544, high: 0.2672
 ```
 
-The next step is about communicating this range in an efficient manner to the decoder!
+Notice that the final range `[0.2544, 0.2672)` losslessly represents the entire input sequence `['B', 'A', 'C', 'B']`. Thus, if the decoder knows this range, it can recover the entire sequence. 
 
 ## STEP II: Communicating the range
 
+One way to communicate the range information is to communicate a number which lies inside the range `[0.2544, 0.2672)`. One way to achieve this is as follows:
+1. We know that `(low + high)/2` lies in the interval `[low, high)`. Thus we want to communicate this floating point number. Let us call this the `mid`. 
+```
+mid = (low + high)/2`
+```
+2. Floating point `mid` can actually have infinite bits in  binary (for example `1/3 in binary = b0.010101...`). So, it can be impossible to do this. For example in our example: 
+
+```python3
+from utils.bitarray_utils import float_to_bitarrays
+mid = (low + high)/2 #mid = 0.26080000000000003
+
+_,float_bitarray = float_to_bitarrays(mid, max_precision=20)
+# mid = b0.01000010110000111100...
+```
+
+3. Note that we if we truncate the binary expansion of `mid`, then the resulting floating point value will be close to `mid` but will now be feasible to be represented. Thus, the the final step is to truncate the binary expansion of `mid` to sufficient number of bits so that the resulting fraction (lets call it the `state`) will still lie inside `[low, high)`. We also want to be mindful not to use too many bits, as after all we want to *compress* the input :). 
+
+If we truncate the binary expansion of `mid` to `k` bits after the decimal point, then it is clear than the resulting fraction `mid_k` follows: 
+
+```
+(mid - mid_k) < 2^{-k}
+```
+
+Thus we can calculate `k` so that `mid_k` lies in the range `[low,high)`. 
+```
+
+```
