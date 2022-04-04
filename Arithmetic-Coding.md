@@ -43,7 +43,7 @@ The process the get the `[low, high)` range corresponding to the input is also k
 
 We start with `low=0, high=1`, and then proceed to recursively cut the interval into smaller intervals based on the input symbols. The code block to do this is given below: Lets take a concrete example, as this would be much more clear that way. 
 
-```
+```python3
 from core.prob_dist import ProbabilityDist
 
 # define a sample distribution
@@ -54,7 +54,7 @@ data = DataBlock(['B', 'A', 'C', 'B'])
 ```
 
 The code block to recursively compute the `low, high` range is given below:
-```python
+```python3
 # initalize low, high values
 low, high = 0.0, 1.0
 
