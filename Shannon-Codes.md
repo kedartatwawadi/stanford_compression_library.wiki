@@ -22,4 +22,20 @@ It is thus clear that is prefix-free then the intervals `[low, high)` correspond
 ```
 
 3. Coming back to Shannon codes, sorting of the probabilities is critical to ensure prefix-free ness. 
-Lets say `p1 >= p2 >= p3` , `c1 = 0, c2 = p1, c3 = p1 + p2`. Then  
+Lets say `p1 >= p2 >= p3 >= ...` , `c1 = 0, c2 = p1, c3 = p1 + p2 ...`. Lets start with coding symbol 1: 
+As we encode symbol with length `l1 = ceil(-log(p1))`, the interval for symbol1 = [low1, high1) is going to have the property:
+```
+0 = low1 < high1 <= p1=c2
+```
+Now when we encode symbol 2, we know that it will have length `l2 = ceil(-log(p2))` and hence interval size `2^{-l2} = high2 - low2`, but we don't know where the interval will start. If `low2 < high1` then we have a problem at hand... 
+
+Lets assume that `low2 < high1`
+Then
+```
+low2 < high1 <= c2 < high2
+```
+
+Now, we know one property of the interval which is that all the floating point numbers in the interval `[low2, high2)` start with the same prefix, which is `0.low2`. Thus, even the floating point value `high1` should start with `0.low2`.. but this is not possible as `high1` has a shorter codelength (thanks to sorting the probabilities).. this is a contradiction. 
+
+
+
