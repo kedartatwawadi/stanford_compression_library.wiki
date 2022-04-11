@@ -12,7 +12,7 @@ For example, if codewords are `[A: 0, B: 10, C: 11]`, then the unit interval loo
  ```
 This is because all the codewords starting with say `10` are.. `10xxxxxx...`. Looking in terms of floating points.. 
 ```
-0.10 <= 0.10xxxxxxxxxxx < 0.101111111111111...  = 0.10 + 2^{-2} = 0.11
+0.10 <= 0.10xxxxxxxxxxx < 0.101111111111111...  = 0.11 = 0.10 + 2^{-2}
 ```
 It is thus clear that is prefix-free then the intervals `[low, high)` corresponding to each codeword will be disjoint
 2. As a nice side-benefit, this also very intuitively proves the Kraft-inequality: as the size of each interval is `2^{-codelen}`
