@@ -1,11 +1,3 @@
-NOTE: I found these sequence of lectures on arithmetic coding extremely useful in understanding the intricacies.
-1. [Introduction to Arithmetic coding](https://youtu.be/ouYV3rBtrTI)
-A good introduction on what are the key benefits of arithmetic coding
-2. Arithmetic coding examples: [Example 1](https://youtu.be/7vfqhoJVwuc), [Example 2](https://youtu.be/CXCWQy9N2ag): the examples are quite useful to demonstrate what happens "theoretically" in arithmetic coding
-3. [Why arithmetic coding intervals need to be contained](https://youtu.be/jHS8-rmEo5k): explains how we 
-4. [Rescaling operation for AEC](https://youtu.be/t8_198HHSfI): 
-Explains the core intuition on how the rescaling occurs in arithmetic coding
-5. 
 
 # Introduction
 ## Issues with symbol coders
@@ -140,3 +132,14 @@ _,code = float_to_bitarrays(mid, max_precision=int(k))
 Thus, the Arithmetic encoder has encoded the sequence `['B', 'A', 'C', 'B']` as `01000010`, which is just `8` bits! The decoder operations should be clear, but we will explicitly look into that in the next section. One more question here however if the Arithmetic coder explained above is any good. i.e. how well does it compress data? 
 
 ## Infinite precision arithmetic decoding 
+
+
+# References:
+
+NOTE: I found these sequence of lectures on arithmetic coding extremely useful in understanding the intricacies.
+1. [Introduction to Arithmetic coding](https://youtu.be/ouYV3rBtrTI)
+A good introduction on what are the key benefits of arithmetic coding
+2. Arithmetic coding examples: [Example 1](https://youtu.be/7vfqhoJVwuc), [Example 2](https://youtu.be/CXCWQy9N2ag): the examples are quite useful to demonstrate what happens "theoretically" in arithmetic coding
+3. [Why arithmetic coding intervals need to be contained](https://youtu.be/jHS8-rmEo5k): explains how we 
+4. [Rescaling operation for AEC](https://youtu.be/t8_198HHSfI): 
+Explains the core intuition on how the rescaling occurs in arithmetic coding
