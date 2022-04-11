@@ -1,3 +1,6 @@
+NOTE: I found these sequence of lectures on arithmetic coding extremely useful in understanding the intricacies.
+1. [Introduction to Arithmetic coding](https://youtu.be/ouYV3rBtrTI) 
+
 # Introduction
 ## Issues with symbol coders
 We know that Huffman coding is the best per-symbol encoder. But, there is a fundamental limitation with being per-symbol, which is that the overhead can be 1 bit per symbol over entropy. This can be very significant. One simple case of this is: 
