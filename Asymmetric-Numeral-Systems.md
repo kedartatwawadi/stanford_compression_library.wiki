@@ -72,9 +72,50 @@ def decode_step(x)
 ```
 We have until now spoken about representing an input sequence of digits using a single state `x`. But how can we turn this into a compressor? We need a way to represent the final state `x` using bits.
 
-** Mahesh:** That is again quite simple: we can just represent `x` in binary using `ceil(log_2[x]))` bits. For example in this case:
+**Mahesh:** That is again quite simple: we can just represent `x` in binary using `ceil(log_2[x]))` bits. For example in this case:
 `32145 = 111110110010001`. Our "encoder/decoder" can be written as: 
 
+```python
+
+## Encoding
+def encode_step(x,s)
+   x = x*10 + s
+   return x
+
+def encode(symbols):
+    x = 0 # initial state
+    for s in symbols:
+        x = encode_step(x,s)
+    
+    return to_binary(x)    
+
+## Decoding
+
+def decode_step(x)
+   s = x%10 # <- decode symbol
+   x = x//10 # <- retrieve the previous state
+   return (s,x)
+
+def decode(bits, num_symbols):
+   x = to_uint(bits) # convert bits to final state
+
+   # main decoding loop
+   symbols = []
+   for _ in range(num_symbols):
+       s, x = decode_step(x)
+       symbols.append(s)
+   return reverse(symbols) # need to reverse to get original sequence
 ```
 
+**Brahma:** Thats right Mahesh! Can you also comment on how well your "compressor" is compressing data?
+**Mahesh:**: Let me see: if we look at the `encode_step`, we are increasing it by a factor of 10 `x_next <- 10*x`. There is the small added symbol `s`, but it is quite small, compared to the state `x` after some time. As we use `~ log_2(x)` bits to represent the state. Increasing it 10 times, we are using `~log_2(10)` bits per symbol. 
+**Vishnu:** I see! So, we are effectively using around `log_2(10)` bits per symbol. I think that is *optimal* if all our digits `[0,9]` are equiprobable and have probability `1/10` each. But, what if the symbols are not equi-probable? I think in that case this "compressor" might do a bad job.
+
+**Brahma:** Good observation Vishnu! That is precisely correct. One thumb-rule we know from Information theory is that if a symbol occurs more frequently, it should use less bits than the symbol which occurs less frequently. In fact, we know that on average a symbol `s` with probability `prob[s]` should *optimally* use `log_2 (1/prob[s])` bits. 
+
+Let me even put this thumb-rule in a box to emphasize:
 ```
+avg. optimal bits for a symbol s = log_2 (1/prob[s])
+```
+Notice that our compressor is using `log_2(10) = log_2(1/10)`, which validates the fact that our compressor is optimal if our symbols have probability `1/10`, but otherwise it is not. 
+
