@@ -10,7 +10,7 @@ This is a dialogue between three friends *Brahma, Vishnu and Mahesh* who are try
 
 **Mahesh:** Yeah, it is driving me nuts, only if someone could tell me the TL;DR. 
 
-**Brahma:** Well, I did read it. In fact I have been trying to understand it on-and-off since the past 4-5 years. Seems like I finally understood it. I have still not read the original paper, but here are some blogs by some fantastic researchers in the area of compression. I found their blogs to be the most useful. 
+**Brahma:** Well, I did read it. In fact I have been trying to understand it on-and-off since the past 4-5 years. Seems like I finally understood it. I have still not understood the original paper, but here are some blogs by some fantastic researchers in the area of compression. I found their blogs to be the most useful. 
 Here are links to their write-ups on ANS
 1. Fabian Giesen: https://fgiesen.wordpress.com/2014/02/02/rans-notes/
 2. Charles Bloom: https://cbloomrants.blogspot.com/2014/02/02-18-14-understanding-ans-conclusion.html
