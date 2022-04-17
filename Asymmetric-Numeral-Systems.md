@@ -27,4 +27,6 @@ I found it is easier to start with `rANS` and then develop `tANS` as a consequen
 
 **Vishnu:** Sounds good! But even before we go there, can you explain why the name of the paper: *Asymmetric Numeral Systems*?
 
-**Brahma:** Okay, lets start the story from the beginning: 
+**Brahma:** Okay, lets start the story from the beginning:
+Lets say the problem is that we are given a sequence of digits in `[0,9]`, and we want to represent them with a single number `x`. 
+Lets say we are given
