@@ -4,7 +4,7 @@ This is a dialogue between three friends *Brahma, Vishnu and Mahesh* who are try
 
 ***
 
-### The Introduction
+### The Pre-intro
 
 **Vishnu:** I have been trying to read the paper [Asymmetric Numeral Systems](https://arxiv.org/abs/0902.0271) (ANS) by Jarek Duda, but have not made any progress. Have either of you made any progress? 
 
@@ -27,6 +27,46 @@ I found it is easier to start with `rANS` and then develop `tANS` as a consequen
 
 **Vishnu:** Sounds good! But even before we go there, can you explain why the name of the paper: *Asymmetric Numeral Systems*?
 
+***
+
+### The Introduction
+
 **Brahma:** Okay, lets start the story from the beginning:
 Lets say the problem is that we are given a sequence of digits in `[0,9]`, and we want to represent them with a single number `x`. 
-Lets say we are given
+Lets say we are given the sequence `3,2,4,1,5`. Then how can we form a single number representing them? 
+
+**Vishnu:** Umm, isn't this trivial? If we are given digits `3,2,4,1,5`, I can just form the number `x = 32415`
+**Brahma:** Thats right! this is what we do everyday in our lives. Lets however try to understand what we just did in a different way. What we are actually doing is the following: We are starting with the *state* `x = 0`, and then updating it as we see each symbol: 
+```
+x = 0  # <-- initial state
+x = x*10 + 3 # x = 3
+x = x*10 + 2 # x = 32
+...
+x = x*10 + 5 # x = 32415
+```
+Thus, during the *encoding* we are start with state `x=0`, and then it increases as `x = 0, 3, 32, 324, 3214, 32145` as we *encode* the symbols. 
+Can either of you tell me how would you decode back the sequence if I give you the final state `32145`? 
+
+**Mahesh:** Sure, the we can decode the sequence as: 
+```
+symbols = []
+x = 32145 # <- final state
+
+# repeat 5 times
+s, x = x%10, x//10  # s,x = 5, 3214
+symbols.append(s) 
+
+```
+at the end, you would get `symbols = [5,4,1,2,3]`.. which would need to be reversed to get your input sequence. 
+
+**Brahma:** Precisely! Notice that during the decoding, we are just reversing the operations, i.e: the `encode_step` and `decode_step` are exact inverses of each other. Thus, the state sequence we see is `32145, 3214, 321, ..., 3` is the same as during encoding, but in the reverse order. 
+```python
+def encode_step(x,s)
+   x = x*10 + s
+   return x
+
+def decode_step(x)
+   s = x%10 # <- decode symbol
+   x = x//10 # <- retrieve the previous state
+   return (s,x)
+```
