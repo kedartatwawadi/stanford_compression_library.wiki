@@ -70,3 +70,11 @@ def decode_step(x)
    x = x//10 # <- retrieve the previous state
    return (s,x)
 ```
+We have until now spoken about representing an input sequence of digits using a single state `x`. But how can we turn this into a compressor? We need a way to represent the final state `x` using bits.
+
+** Mahesh:** That is again quite simple: we can just represent `x` in binary using `ceil(log_2[x]))` bits. For example in this case:
+`32145 = 111110110010001`. Our "encoder/decoder" can be written as: 
+
+```
+
+```
