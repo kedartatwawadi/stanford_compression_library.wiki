@@ -122,9 +122,19 @@ Notice that our compressor is using `log_2(10) = log_2(1/10)`, which validates t
 **Vishnu:** I see! Thats a very useful thumb rule. I think our compressor will be "fixed" if the `encode_step` increases the state `x` as:
 `x_next ~ x* (1/prob[s])`. In that case, I think effectively our symbol s is using `log_2(1/prob[s])` bits. 
 
-**Brahma:** Very good Vishnu! I think you have got the correct intuition here. In fact this is the core idea behind `rANS` encoding. Lets look at it in detail:
+**Brahma:** Very good Vishnu! I think you have got the correct intuition here. In fact this is the core idea behind `rANS` encoding. Ohh, to answer Mahesh's question: what we were doing with our "compressor" was our usual `Symmetric Numeral System`, where the probability of all symbols is the same. We will now be discussing the `Asymmetric Numeral Systems` which will handle the case where the digits don't have the same probability. 
+
+**Mahesh:** Ahh, cool! I now understand the title of the paper :)
 
 ***
 
-### theoretical rANS
+### Theoretical rANS
+
+**Brahma:** Okay, before we go into the details of `rANS`, lets define some notation: as `x` is an integer, lets represent `prob[s]` using rational numbers:
+```
+prob[s] = freq[s]/M
+```
+where `M = freq[0] + freq[1] + ... + freq[9]`. Here `freq[s]` is also called the "Frequency" of symbol `s`. Lets also define `cumul[s]`, the cumulative frequency: 
+
+
 
