@@ -385,39 +385,39 @@ One think I noticed is that, as the state is growing by a factor of `~ 1/prob[s]
 
 ### Streaming rANS
 
-**Brahma:** Okay, hope you guys had time to revise on the base `rANS` step. Lets now talk about how to make it practical. As you recall, everytime we call the the `x = rans_base_encode_step(x,s)`, we are typically increasing the state `x` exponentially. Thus, we need some way to limit this growth.
+**Brahma:** Okay, hope you guys had time to revise on the base `rANS` step. Lets now talk about how to make it practical. As you recall, every time we call the the `x = rans_base_encode_step(x,s)`, we are typically increasing the state `x` exponentially. Thus, we need some way to limit this growth.
  
-The methodology employed by Jarek Duda in his paper is ingenious, but at the same time quite simple. Let me write-down the pseudo-code, and then we can discuss the details. Our new encoding algorithm is as follows: 
+The methodology employed by Jarek Duda in his paper is ingenious, but at the same time quite simple. The goal is to limit the state `x` to always lie in a pre-defined range `[L,H]`. Let me write-down the *partial* pseudo-code, and then we can discuss the details. Note that this pseudo-code is partially incorrect, but we will together fix it gradually. So here it goes: 
 
 ```python
 def shrink_state(x):
    # add details here
-   return x, out_bits   
+   return x_shrunk  
 
 def encode_step(x,s):
    # shrink state x before calling base encode
-   x_hat,out_bits = shrink_state(x)
+   x_shrunk = shrink_state(x)
 
    # perform the base encoding step
    # note that after the base encode step, x lies in the interval [L,H]
-   x = rans_base_encode_step(x_hat,s)
-   assert x in Interval[L,H]
-
-   return x, out_bits
+   x_next = rans_base_encode_step(x_hat,s)
+   
+   return x_next
 
 def encode(symbols):
-    output_bitarray = []
     x = L # initial state
     for s in symbols:
-        x, out_bits = encode_step(x,s)
-        output_bitarray.prepend(out_bits)
+        x = encode_step(x,s)
+        assert x in Interval[L,H]
     
-    output_bitarray
     return to_binary(x) 
 ``` 
-Any thoughts?
+Any thoughts Vishnu?
 
 **Vishnu:** Whoa! That is a lot of code; give me a minute to parse the changes... Let me start by summarizing what changed from before
-1. If we look at the `encode_step` function, we still have the `rans_base_encode_step(x_hat,s)` call as before; but before this base encode step, we seem to modify the state `x -> x_hat` using the `shrink_state(x)` function call, which as the name suggests is probably making the state smaller.  
-2. I saw that you started by initializing state `x=L` (and not to `0`, as earlier) in the `encode` function. I see you have added an `assert x in Interval[L,H]`. Thus both the input state to the `encode_step` and its output like    
-2. Every time we encode a symbol `s`, we are not just updating the state `x`, but also streaming out a few bits (`out_bits`). This is different than before, where we would just build out one state `x` and at the end convert it to bits. 
+1. If we look at the `encode` function first, I see that you started by initializing state `x=L` (and not to `0`, as earlier) in the `encode` function. I believe this is to ensure the state `x` lies in `[L,H]` in the beginning. I see you have added an `assert x in Interval[L,H]`, after the call to `encode_step`. Thus both the input state to the `encode_step` and its output always lie in the interval `[L,H]`. 
+2. Lets now look at the `encode_step` function, we still have the `rans_base_encode_step(x_shrunk,s)` call as before; but before this base encode step, we seem to modify the state `x -> x_shrunk` using the `shrink_state(x)` function call, which as the name suggests is probably making the state smaller. 
+
+Oh! I think I understand intuitively what is happening: We know that the input state `x` to `encode_step` lies in the range `[L,H]`. We also know that typically `rans_base_encode_step` increases the state; Thus, to ensure `x_next` lies in `[L,H]`, we shrink `x -> x_shrunk` beforehand.  
+
+**Brahma:** Good observations Vishnu: the main function of `shrink_state` is indeed to reduce the state `x -> x_shrunk`, so that *after* encoding symbol `s` using the base encode step, `x_next` lies in `[L,H]`. 
