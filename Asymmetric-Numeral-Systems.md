@@ -381,5 +381,13 @@ One think I noticed is that, as the state is growing by a factor of `~ 1/prob[s]
 
 **Mahesh, Vishnu:** Thank you Brahma! See you next time!
 
+***
+
+### Streaming rANS
+
+**Brahma:** Okay, hope you guys had time to revise on the base `rANS` step. Lets now talk about how to make it practical. The way which Duda describes is: after encoding a symbol the state `x` should always belong a pre-defined range `[L, H]`. To be more precise: 
+1. We have state `x` until now. `x in [L, H]`
+2. Reduce `x -> x'`, so that `x_next = rans_base_encode_step(x',s)` lies in the range `[L, H]`
+3. go to step 1, to encode the next symbol `s`
 
 
