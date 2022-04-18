@@ -332,8 +332,54 @@ x_prev = 38
 
 Voila! we have thus decoded `s=1, x_prev=38`. We can now continue to decode other symbols. To summarize, here are our full encode decode functions: 
 
-```
+```python
+
+####### Encoding ###########
+
+def rans_base_encode_step(x,s)
+   x_next = (x//freq[s])*M + cumul[s] + x%freq[s]
+   return x_next
+
+def encode(symbols):
+    x = 0 # initial state
+    for s in symbols:
+        x = rans_base_encode_step(x,s)
+    
+    return to_binary(x) 
+
+####### Decoding ###########
+def rans_base_decode_step(x)
+   # Step I: find block_id, slot
+   block_id = x//M
+   slot = x%M
+   
+   # Step II: Find symbol s
+   s = find_bin(cumul_array, slot) 
+   
+   # Step III: retrieve x_prev
+   x_prev = block_id*freq[s] + slot - cumul[s]
+
+   return (s,x_prev)
+
+def decode(bits, num_symbols):
+   x = to_uint(bits) # convert bits to final state
+
+   # main decoding loop
+   symbols = []
+   for _ in range(num_symbols):
+       s, x = rans_base_decode_step(x)
+       symbols.append(s)
+   return reverse(symbols) # need to reverse to get original sequence
 
 ```
+
+** Mahesh:** Great! I think, I now understand the `rANS` base encoding and decoding step quite well. Essentially, we are increasing the state by approximately `x_next ~ x/prob[s]` as needed to be *optimal*, but we are doing it in a smart way, so that we can follow our steps backwards and retrieve the encoded symbols and state. 
+
+One think I noticed is that, as the state is growing by a factor of `~ 1/prob[s]` at every step.. it is growing exponentially, and practically would surpass the 64-bit (or 32-bit) limit on computers. So, I think that is the reason you are calling this *theoretical rANS*. I think there is still some work left to make this algorithm practical. 
+
+**Brahma:** Yes, that is correct Mahesh; the state `x` does increase exponentially. For example, in our example it increases as `0, 3, 8, 38, 101, ...`. Thus we need to somehow limit the state from growing beyond a certain limit. That is however a story for some other day. Let me leave you both here to re-think the base `rANS` steps! 
+
+** Mahesh, Vishnu:** Thank you Brahma! See you next time!
+
 
 
