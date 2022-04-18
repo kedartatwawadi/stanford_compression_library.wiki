@@ -385,9 +385,39 @@ One think I noticed is that, as the state is growing by a factor of `~ 1/prob[s]
 
 ### Streaming rANS
 
-**Brahma:** Okay, hope you guys had time to revise on the base `rANS` step. Lets now talk about how to make it practical. The way which Duda describes is: after encoding a symbol the state `x` should always belong a pre-defined range `[L, H]`. To be more precise: 
-1. We have state `x` until now. `x in [L, H]`
-2. Reduce `x -> x'`, so that `x_next = rans_base_encode_step(x',s)` lies in the range `[L, H]`
-3. go to step 1, to encode the next symbol `s`
+**Brahma:** Okay, hope you guys had time to revise on the base `rANS` step. Lets now talk about how to make it practical. As you recall, everytime we call the the `x = rans_base_encode_step(x,s)`, we are typically increasing the state `x` exponentially. Thus, we need some way to limit this growth.
+ 
+The methodology employed by Jarek Duda in his paper is ingenious, but at the same time quite simple. Let me write-down the pseudo-code, and then we can discuss the details. Our new encoding algorithm is as follows: 
 
+```python
+def shrink_state(x):
+   # add details here
+   return x, out_bits   
 
+def encode_step(x,s):
+   # shrink state x before calling base encode
+   x_hat,out_bits = shrink_state(x)
+
+   # perform the base encoding step
+   # note that after the base encode step, x lies in the interval [L,H]
+   x = rans_base_encode_step(x_hat,s)
+   assert x in Interval[L,H]
+
+   return x, out_bits
+
+def encode(symbols):
+    output_bitarray = []
+    x = L # initial state
+    for s in symbols:
+        x, out_bits = encode_step(x,s)
+        output_bitarray.prepend(out_bits)
+    
+    output_bitarray
+    return to_binary(x) 
+``` 
+Any thoughts?
+
+**Vishnu:** Whoa! That is a lot of code; give me a minute to parse the changes... Let me start by summarizing what changed from before
+1. If we look at the `encode_step` function, we still have the `rans_base_encode_step(x_hat,s)` call as before; but before this base encode step, we seem to modify the state `x -> x_hat` using the `shrink_state(x)` function call, which as the name suggests is probably making the state smaller.  
+2. I saw that you started by initializing state `x=L` (and not to `0`, as earlier) in the `encode` function. I see you have added an `assert x in Interval[L,H]`. Thus both the input state to the `encode_step` and its output like    
+2. Every time we encode a symbol `s`, we are not just updating the state `x`, but also streaming out a few bits (`out_bits`). This is different than before, where we would just build out one state `x` and at the end convert it to bits. 
