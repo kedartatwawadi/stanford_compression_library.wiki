@@ -271,4 +271,69 @@ block_id = (x//M)
 slot = (x%M)
 ```
 
-Once we retrieve the `slot`, 
+**Brahma:** Good job Mahesh! That is a good first step. Vishnu, can you go ahead and retrieve `s, x_prev` from `slot, block_id`? 
+
+**Vishnu:** Let me give it a shot: we know that `0 <= slot < M`. But we know a bit more about the slot: 
+```python
+slot = cumul[s] + (x_prev % freq[s])
+     < cumul[s] +  freq[s]
+     = cumul[s+1]
+
+Thus, 
+cumul[s] <= slot < cumul[s+1]
+```
+So, once we obtain the `slot`, we can just do a linear/binary search over the list `[cumul[0], cumul[1], ... cumul[9], M]` to decode `s`. 
+Once we have decoded the symbol `s`, we know `freq[s], cumul[s]`. So, we can decode `x_prev` as:
+
+```python
+x_prev = block_id*freq[s] + slot - cumul[s]
+```
+
+Thus, the decoding can be described as follows:
+```python
+def rans_base_decode_step(x)
+   # Step I: find block_id, slot
+   block_id = x//M
+   slot = x%M
+   
+   # Step II: Find symbol s
+   s = find_bin(cumul_array, slot) 
+   
+   # Step III: retrieve x_prev
+   x_prev = block_id*freq[s] + slot - cumul[s]
+
+   return (s,x_prev)
+```
+
+**Brahma:** Absolutely correct Vishnu! That is very precise. So that we all are on the same page, lets again go through our example: 
+```
+symbols = [0,1,2]
+freq -> [3,3,2], M = 8
+cumul -> [0,3,6]
+```
+and the sample input as `[1,0,2,1]` -> final state `x = 101`
+
+Lets see how the decoding goes:
+```
+x = 101
+
+# Step I
+block_id = 101//8 = 12
+slot = 101%8 = 5
+
+# Step II
+cumul_array = [0, 3, 6, 8]
+as 3 <= slot < 6, the decoded symbol is 1
+
+# Step III
+x_prev = 12*3 + 5 - 3
+x_prev = 38
+```
+
+Voila! we have thus decoded `s=1, x_prev=38`. We can now continue to decode other symbols. To summarize, here are our full encode decode functions: 
+
+```
+
+```
+
+
