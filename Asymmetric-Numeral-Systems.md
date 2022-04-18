@@ -134,7 +134,141 @@ Notice that our compressor is using `log_2(10) = log_2(1/10)`, which validates t
 ```
 prob[s] = freq[s]/M
 ```
-where `M = freq[0] + freq[1] + ... + freq[9]`. Here `freq[s]` is also called the "Frequency" of symbol `s`. Lets also define `cumul[s]`, the cumulative frequency: 
+where `M = freq[0] + freq[1] + ... + freq[9]`. Here `freq[s]` is also called the "Frequency" of symbol `s`. Lets also define `cumul[s]`, the cumulative frequency. i.e: 
+```
+cumul[0] = 0
+cumul[1] = freq[0]
+cumul[2] = freq[0] + freq[1]
+...
+cumul[9] = freq[0] + freq[1] + ... + freq[8]
+```
 
+For example:  if we limit ourselves to only the digits `{0,1,2}`:
+```
+freq -> [3,3,2], M = 8
+cumul -> [0,3,6]
+prob -> [3/8, 3/8, 2/8]
+```
 
+Is this setting clear? 
 
+**Vishnu:** Yes, yes, basically you are just representing everything with integers. Lets go ahead! 
+**Brahma:** Haha allright! Okay, so the `rANS` encoding follows the exact same pattern we saw earlier. i.e.
+We still start from state `x=0` and then update the state every time we see a new symbol. The main difference is that our `encode_step` doesn't just do `x*10 + s`; we do something slightly more intricate here: 
+
+```python
+
+## Encoding
+def rans_base_encode_step(x,s)
+   # add details here
+   return x
+
+def encode(symbols):
+    x = 0 # initial state
+    for s in symbols:
+        x = rans_base_encode_step(x,s)
+    
+    return to_binary(x)    
+```
+Any guesses on what the `rans_base_encode_step(x,s)` should be? 
+
+**Mahesh:** I think based on our discussion earlier, for *optimal* compression we want the state `x` to roughly increase as `x_next <- x/prob[s]`. Thus, in the notation you defined, I would say there has to be a term something similar to: 
+```
+x_next ~ (x//freq[s])*M
+```
+
+** Brahma:** Very good Mahesh! In fact the true `rans_base_encode_step` is as follows:
+
+```python
+
+## Encoding
+def rans_base_encode_step(x,s)
+   x_next = (x//freq[s])*M + cumul[s] + x%freq[s]
+   return x_next
+```
+
+Lets take a concrete example: If we consider our example distribution:
+```
+symbols = [0,1,2]
+freq -> [3,3,2], M = 8
+cumul -> [0,3,6]
+```
+and the sample input as `[1,0,2,1]`, then the encoding proceeds as follows:
+
+```python
+step 0: x = 0
+step 1: s = 1 -> x = (0//3)*8 + 3 + (0%3) = 3
+step 2: s = 0 -> x = (3//3)*8 + 0 + (3%3) = 8
+step 3: s = 2 -> x = (8//2)*8 + 6 + (8%2) = 38
+step 4: s = 1 -> x = (38//3)*8 + 3 + (38%3) = 101
+```
+
+Any observations: 
+**Vishnu:** One thing I noticed is that, if we choose the uniform probability scenario where `prob[s] = 1/10, for s in [0,9]` i.e. `freq[s] = 1, M = 10`, then we reduce to the symmetric numeral system formula!
+
+```
+# state update
+x_next = (x//freq[s])*M + cumul[s] + x%freq[s]
+
+# substitute freq[s] = 1, M = 10
+x_next = x*10 + s
+```
+
+**Brahma:** Good observation Vishnu! We indeed reduce to the symmetric numeral system, if all the probabilities are equal; which is good news! 
+Okay, now that we have understood the encoding, lets try to understand the decoding. The decoding also proceeds in a similar fashion: 
+
+We start with the final state `x` and in each step try to decode the symbol and the previous state. 
+
+```python
+def rans_base_decode_step(x)
+   # perform decoding
+   
+   return (s,x_prev)
+
+def decode(bits, num_symbols):
+   x = to_uint(bits) # convert bits to final state
+
+   # main decoding loop
+   symbols = []
+   for _ in range(num_symbols):
+       s, x = rans_base_decode_step(x)
+       symbols.append(s)
+   return reverse(symbols) # need to reverse to get original sequence
+```
+
+Any thoughts on how the decoding might proceed?
+
+**Mahesh:** Let me give it a shot: Essentially we just want to find the inverse of the `rans_base_encode_step` right? 
+So let me start by writing that down:
+```python
+x = (x_prev//freq[s])*M + cumul[s] + (x_prev % freq[s])
+```
+essentially given `x` we want to retrieve the symbol `s` and `x_prev`... but, I am not sure how to make progress (:-|)
+
+**Brahma:** Good start Mahesh. Let me give you a hint, we can write the encoding step as follows: 
+
+```python
+block_id = x_prev//freq[s]
+slot = cumul[s] + (x_prev % freq[s])
+x = block_id*M + cumul[s] + slot
+```
+One thing to notice is that `0 <= slot < M`, as:
+```python
+slot = cumul[s] + (x_prev % freq[s])
+     < cumul[s] + freq[s]
+     <= M
+```
+Does this help? 
+
+**Mahesh:** Aha! yes, I think as `slot < M`, one can think of it as the remainder on dividing `x` with `M`. So, I can retrieve the `block_id` and `slot` as:
+
+```python
+# encode step 
+x = block_id*M + cumul[s] + slot
+
+# decode step:
+block_id = (x//M)
+slot = (x%M)
+```
+
+Once we retrieve the `slot`, 
