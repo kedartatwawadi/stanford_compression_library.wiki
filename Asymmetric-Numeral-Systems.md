@@ -387,30 +387,42 @@ One think I noticed is that, as the state is growing by a factor of `~ 1/prob[s]
 
 **Brahma:** Okay, hope you guys had time to revise on the base `rANS` step. Lets now talk about how to make it practical. As you recall, every time we call the the `x = rans_base_encode_step(x,s)`, we are typically increasing the state `x` exponentially. Thus, we need some way to limit this growth.
  
-The methodology employed by Jarek Duda in his paper is ingenious, but at the same time quite simple. The goal is to limit the state `x` to always lie in a pre-defined range `[L,H]`. Let me write-down the *partial* pseudo-code, and then we can discuss the details. Note that this pseudo-code is partially incorrect, but we will together fix it gradually. So here it goes: 
-
+The methodology employed by Jarek Duda in his paper is ingenious, but at the same time quite simple. The goal is to limit the state `x` to always lie in a pre-defined range `[L,H]`. Let me write-down the pseudo-code, and then we can discuss the details. 
 ```python
 def shrink_state(x):
-   # add details here
-   return x_shrunk  
+   # initialize the output bitarray, and shrunk state
+   out_bits = BitArray()
+
+   # shrink state until we are sure the encoded state will lie in the correct interval
+   while rans_base_encode_step(x,s) not in Interval[L,H]:
+       out_bits.append(x%2)
+       x = x//2
+   return x, out_bits
 
 def encode_step(x,s):
    # shrink state x before calling base encode
-   x_shrunk = shrink_state(x)
+   x_shrunk = shrink_state(x, s)
 
    # perform the base encoding step
-   # note that after the base encode step, x lies in the interval [L,H]
    x_next = rans_base_encode_step(x_hat,s)
    
    return x_next
 
 def encode(symbols):
     x = L # initial state
+    encoded_bitarray = BitArray()
     for s in symbols:
-        x = encode_step(x,s)
+        x, out_bits = encode_step(x,s)
+
+        # note that after the encode step, x lies in the interval [L,H]
         assert x in Interval[L,H]
+        
+        # add out_bits to output
+        encoded_bitarray.prepend(out_bits)
     
-    return to_binary(x) 
+    # add the state at the beginning
+    encoded_bitarray.append(to_binary(x))
+    return encoded_bitarray
 ``` 
 Any thoughts Vishnu?
 
