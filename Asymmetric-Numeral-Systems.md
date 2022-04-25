@@ -390,9 +390,9 @@ One think I noticed is that, as the state is growing by a factor of `~ 1/prob[s]
  
 The methodology employed by Jarek Duda in his paper is ingenious, but at the same time quite simple. The goal is to limit the state `x` to always lie in a pre-defined range `[L,H]`. 
 
-**Mahesh**: Even before we go into the details, I have a fundamental question: as a final step of `rANS`, we represent state `x` using `ceil(log_2(x))` bits. However, if `x` is always going to lie in the range `[L,H]`, we can maximum transmit `ceil(log_2(H))` bits of information, which doesn't seem much. 
+**Mahesh**: Even before we go into the details, I have a fundamental question: as a final step of `rANS`, we represent state `x` using `ceil(log_2(x))` bits. However, if `x` is always going to lie in the range `[L,H]`, we can at maximum transmit `ceil(log_2(H))` bits of information, which doesn't seem much. 
 
-**Brahma:** Sharp observation Mahesh. In the theoretical `rANS` discussion, the only bits we write out are at the end, and are equal to `ceil(log_2(x))`. It is clear that this is not going to work out. In the `streaming rANS` case, along with writing out the final state at the end, we stream out bits after we encode every symbol. Thus, the new encoding structure looks like this: 
+**Brahma:** Sharp observation Mahesh. In the theoretical `rANS` discussion, the only bits we write out are at the end, and are equal to `ceil(log_2(x))`. It is clear that this is not going to work out if `x` is not growing. So, in the `streaming rANS` case, along with writing out the final state at the end, we stream out a few bits after we encode every symbol. Thus, the new encoding structure looks like this: 
 
 
 ```python
@@ -418,7 +418,7 @@ def encode(symbols):
     return encoded_bitarray
 ``` 
 
-As you can see, the new `encode_step` doesnt just update the state `x`, but it also outputs a few bits. 
+As you can see, the new `encode_step` doesn't just update the state `x`, but it also outputs a few bits. 
 
 **Vishnu:** Cool! That makes sense. I have a couple of observations:
 1. I see that the initial state in `streaming rANS` is `x = L` and not `x = 0`. I also see you have an ` assert x in Interval[L,H]` after the `encode_step`. So, it seems that the input state to `encode_step` and its output always lie in `Interval[L,H]`. 
@@ -427,7 +427,7 @@ As you can see, the new `encode_step` doesnt just update the state `x`, but it a
 
 **Brahma:** That is right Vishnu! similar to `rANS` decoding, the `streaming rANS` decoder also proceeds in the reverse direction, and hence needs to access the bits in the reversed order. 
 
-The decoder structure is as follows:
+Lets now take a look at the decoder structure in case of `streaming rANS`: 
 
 ```python
 def decode_step(x, enc_bitarray):
@@ -456,13 +456,11 @@ def decode(encoded_bitarray, num_symbols):
     return reverse(symbols) # need to reverse to get original sequence
 ```
 
-As you can see, the decoder starts by retrieving the final state by reading `num_state_bits`. Also, at each step, the `decode_step` function consumes a few bits (`num_bits_step`). 
+The decoder starts by retrieving the final state by reading `num_state_bits` bits from the `encoded_bitarray`. Once it has retrieved the final state `x`, we call the `decode_step` function in a loop until we have decoded all the symbols, as in case of `rANS`. The difference now is that the `decode_step` function also consumes a few bits (`num_bits_step`). As you can imagine, these `num_bits_step` correspond to the length of the `out_bits` from the `encode_step`. 
 
 **Mahesh:** I see! This makes sense. So, now the missing component in our algorithms are the `encode_step` and `decode_step` functions, which need to be perfect inverses of each other, but at the same time need to ensure that the state `x` lies in the `Interval[L,H]`. 
 
-**Brahma:** Thats right Mahesh! Lets think about the `encode_step` first. Let me just write down the full `encode_step` and then we can discuss why Jarek chose this structure: 
-
-So here it goes!:
+**Brahma:** Thats right Mahesh! Lets think about the `encode_step` first. Let me start by writing its structure, so that we understand how we are modifying the basic `rans_base_encode_step`: 
 
 ```python
 
@@ -482,13 +480,13 @@ def encode_step(x,s):
 ```
 Any thoughts Vishnu?
 
-**Vishnu:** Hmm, lets look at the `encode_step` function, we still have the `rans_base_encode_step(x_shrunk,s)` call as before; but before this base encode step, we seem to modify the state `x -> x_shrunk` using the `shrink_state(x)` function call, which as the name suggests is probably making the state smaller. 
+**Vishnu:** Hmm, lets look at the `encode_step` function. We still have the `rans_base_encode_step(x_shrunk,s)` call as before; but before this base encode step, we seem to modify the state `x -> x_shrunk` using the `shrink_state(x)` function call, which as the name suggests is probably making the state smaller. 
 
 Oh! I think I understand intuitively what is happening: We know that the input state `x` to `encode_step` lies in the range `[L,H]`. We also know that typically `rans_base_encode_step` increases the state; Thus, to ensure `x_next` lies in `[L,H]`, we shrink `x -> x_shrunk` beforehand.  
 
-**Brahma:** Good observations Vishnu: the main function of `shrink_state` is indeed to reduce the state `x -> x_shrunk`, so that *after* encoding symbol `s` using the base encode step, `x_next` lies in `[L,H]`. 
+**Brahma:** Thats right! The main function of `shrink_state` is indeed to reduce the state `x -> x_shrunk`, so that *after* encoding symbol `s` using the `rans_base_encode_step`, the output state, `x_next` lies in `[L,H]`. 
 
-One more thing to note is that, as we are performing lossless compression, the "information" content should be retained at every step. If we look at th `encode_step` function, then there are two sub-steps
+One more thing to note is that, as we are performing lossless compression, the "information" content should be retained at every step. If we look at the `encode_step` function, and the two sub-steps:
 
 -  We know that `rans_base_encode_step(x_shrunk,s)` encodes the information of the state `s` and state `x_shrunk` into a single state `x_next`, and that no information is lost. 
 - Thus, the first step `shrink_state` also needs to also ensure that state `x` is retrievable from `x_shrunk` and `out_bits`. 
@@ -509,7 +507,7 @@ def shrink_state(x):
    return x_shrunk, out_bits
 ```
 
-As you can see, the `shrink_state` function shrinks the state in the simplest possible way, by streaming out the lower bits of the state `x`. For example, if state `x = 22 = 10110b`, then then `shrink_state` could output: 
+The `shrink_state` function shrinks the state by streaming out the lower bits of the state `x`. For example, if state `x = 22 = 10110b`, then then `shrink_state` could output: 
 
 ```python
 # input state 
@@ -521,7 +519,6 @@ x_shrunk = 1011b = 11, out_bits = "0"
 x_shrunk = 101b = 5, out_bits = "10"
 x_shrunk = 10b = 2, out_bits = "110"
 ...
-
 ```
 The question is now: ***how many bits to stream out from `x`?***
 
@@ -536,8 +533,7 @@ Any thoughts Vishnu?
 **Brahma:** That is right Vishnu, the range will have to be chosen carefully and precisely. We will also see that we can simplify the comparison step `while rans_base_encode_step(x,s) not in Interval[L,H]`, so that we don't need to call the `base_encode_step` multiple times. But, before that, lets see if we can understand how the `decode_step` might work. Any thoughts on the same Mahesh? 
  
 
-**Mahesh:** Yes, I think as `decode_step` has to be an inverse of `encode_step`, we need to have `expand_state` step which is an inverse of the `shrink_state` step during the encoding. I think the overall structure should look like: 
-
+**Mahesh:** Let me start by thinking about the overall `decode_step` structure first. I think as the `decode_step` has to be an inverse of `encode_step`, we need to have `expand_state` step which is an inverse of the `shrink_state` step. Also, as the decoding proceeds in a reverse order: so, we first perform the `rans_base_decode_step` and then call the `expand_state` function.
 
 ```python
 def expand_state(x_shrunk, enc_bitarray):
@@ -554,11 +550,11 @@ def decode_step(x, enc_bitarray):
     return s, x_prev, num_bits_step
 ```
 
-To elaborate, the decoding proceeds in a reverse order: so, we first perform the `rans_base_decode_step`. Now, as typically  `rans_base_decode_step` reduces the state value, we need to expand it back using `expand_state` function so that it lies back in the range `[L,H]`. 
+**Brahma:** Thats good Mahesh! Another way to intuitively think about `expand_state` is that: typically  `rans_base_decode_step` reduces the state value, so we need to expand it back using `expand_state` function so that it lies back in the range `[L,H]`. Any thoughts on the specifics of `expand_state` function? 
 
-**Brahma:** Thats good Mahesh! Any thoughts on what the `expand_state` function should be? 
+**Mahesh:** Sure, let me think! We basically want to do the inverse of what we do in the `shrink_state` function. 
 
-**Mahesh:** Sure, let me think; We know that the input state `x` to the `shrink_state(x,s)` lies in `x in Interval[L,H]`, so we can just perform the inverse operation in the `expand_state(x_shrunk, enc_bitarray)`, where we read in bits into the state `x_shrunk`, until it lies in `Interval[L,H]`. Thus, the `expand_state` function might look like:
+We know that the input state `x` to the `shrink_state(x,s)` lies in `x in Interval[L,H]`, so in the `expand_state(x_shrunk, enc_bitarray)`, we can read in the bits into the state `x_shrunk`, until it lies in `Interval[L,H]`. Thus, the `expand_state` function might look like:
 
 ```python
 def expand_state(x_shrunk, enc_bitarray):
@@ -572,27 +568,38 @@ def expand_state(x_shrunk, enc_bitarray):
     return x, num_bits_step
 ```
 
-However, as Vishnu said in case of `encode_step`, I think even here we need to choose the `L` and `H` values carefully. For example: we need to make sure that while we expand the state as: `x = x*2 + enc_bitarray[num_bits_step]`, there is a unique `x` which lies in the `Interval[L,H]`, as otherwise there is no guarantee that the the state `x` we obtain from `expand_state` function is the same as the one which the  `encode_step` used as input. 
+**Brahma:** Good job Mahesh, your `expand_state` function is very precise! However, as Vishnu said in case of `encode_step`, one thing to note even in case of the decoding is that, we need to choose the `L` and `H` values carefully. 
 
+For example: we need to make sure that while we expand the state as: `x = x*2 + enc_bitarray[num_bits_step]`, there is a unique `x` which lies in the `Interval[L,H]`, as otherwise there is no guarantee that the the state `x` we obtain from `expand_state` function is the same as the one which the `shrink_state` function used as input. 
 
-**Brahma:** Good job Mahesh, your `expand_state` function and your observations are spot on. Let me end by summarizing the `encode_step` and `decode_step` functions. 
-
-Okay, lets now finally tackle the only missing part of the puzzle: the choice of `L` and `H`. 
 
 ***
 ### Choosing the `Interval[L,H]`
 
-**Brahma:** To summarize, the two conditions we need the `Interval[L,H]` are: 
+**Brahma:** Okay, lets try to answer the final piece of the streaming rANS puzzle: the choice of the values `L, H`. Instead of trying to derive all possible values for `L,H`, I am going to straightaway present the solution given by Duda in his paper, and we will try to understand why that works: 
 
-**1: encode-step-constraint**: The `shrink_state` function can be understood in terms of the shrinking operation: 
+The acceptable values for `L, H` for streaming rANS are:
+```
+L = M*t
+H = 2*M*t - 1
+```
+where `M = freq[0] + freq[1] + ... + freq[9]` (sum of frequencies), and `t` is an arbitrary unsigned integer. Any thoughts?
+
+
+
+
+
+**Vishnu:** Okay, lets see: Based on the previous discussions, the two conditions we need the `Interval[L,H]` to satisfy are: 
+
+*1: encode-step-constraint*: The `shrink_state` function can be understood in terms of the shrinking operation: 
 
 ```python
 start -> x_0 in Interval[L,H]
 shrink_op -> x_i = x_{i-1}//2
 ```
-Then, `Interval[L,H]` should be large enough so that for all `x_0 in Interval[L,H]`, there is at least one `i` such that `rans_base_encode_step(x_i,s) lies in Interval[L,H]` for all symbols `s`
+Then, `Interval[L,H]` should be large enough so that for all `x_0 in Interval[L,H]`, there is at least one `i` such that `rans_base_encode_step(x_i,s) in Interval[L,H]` for all symbols `s`
 
-**2: decode-step-constraint**: During the `expand_state` we repeatedly perform the state expansion operation:
+*2: decode-step-constraint*: During the `expand_state` we repeatedly perform the state expansion operation:
 
 ```python
 start -> x_0
@@ -600,22 +607,11 @@ expand_op -> x_i = x_{i-1} + bit
 ```
 The `Interval[L,H]` should be small enough so that there is at max a single `i` for which `x_i in Interval[L,H]`. 
 
-Instead of trying to derive all possible values for `L,H`, I am going to present the solution given by Duda in his paper, and we will try to understand why that works: 
-
-Okay, so the acceptable values for L, H are: 
-```
-L = M*t
-H = 2*M*t - 1
-```
-where `M = freq[0] + freq[1] + ... + freq[9]`, and `t` is any unsigned integer. 
-
-Vishnu, any thoughts?
-
-**Vishnu:** Okay, lets see: I think it is easy to see that the second constraint, i.e. **decode-step-constraint** will be satisfied if we choose `L, H `as: `L, H <= 2L - 1`. The idea is simple.. if `x_{i-1} = L` for example,  then `x_i = 2L + bit > H`. Thus, there can be at max one `x_i` in the `Interval[L,H]`. So, I think the choices given by Duda satisfy this constraint. 
+I think it is easy to see that the second constraint, i.e. *decode-step-constraint* will be satisfied if we choose `L, H `as: `L, H <= 2L - 1`. The idea is simple.. if `x_{i-1} > L` for example,  then `x_i > 2L + bit > H`. Thus, there can be at max one `x_i` in the `Interval[L,H]`.  So, I think the choices given by Duda satisfy this constraint. 
 
 I am not sure how to ensure the first constraint is satisfied. 
 
-**Brahma:** Good job Vishnu with the second constraint. As for the first constraint, the **encode-step-constraint**: lets start by writing down `rans_base_encode_step`:
+**Brahma:** Good job Vishnu with the second constraint. As for the first constraint, the *encode-step-constraint*: lets start by writing down `rans_base_encode_step`:
 
 ```python
 def rans_base_encode_step(x,s):
@@ -623,19 +619,19 @@ def rans_base_encode_step(x,s):
    return x_next
 ```
 
-Now, for any given symbol `s`, it is clear that `rans_base_encode_step(x, s)` is monotonically increasing in `x`. I will leave it as an exercise to verify this. 
+Now, for any given symbol `s`, it is clear that `rans_base_encode_step(x, s)` is monotonically increasing in `x`. If not, I will leave it as an exercise for you to verify! 
 
 
 Now, lets see what range of values of `x_shrunk` map to in the `Interval[L,H]`, where `L = M*t, H = 2*M*t - 1`: 
 
-```
+```python
 M*t = rans_base_encode_step(freq[s]*t,s)
 2*M*t = rans_base_encode_step(2*freq[s]*t,s)
 ```
 Thus, as `rans_base_encode_step(x_shrunk, s)` is monotically increasing, if `freq[s]*t <= x_shrunk <= (2*freq[s] - 1)`, only then 
 `rans_base_encode_step(x_shrunk, s) in Interval[L,H]`. 
 
-So, to satisfy the  **encode-step-constraint**, we need to argue that `x_shrunk` will always end up in the `Interval[freq[s]*t, 2*freq[s]*t - 1]`. This is again true for the same reason we discussed for **decode-step-constraint**. So, we can conclude that:
+So, to satisfy the  *encode-step-constraint*, we need to argue that, as we remove bits from `x_shrunk`, it will always end up in the `Interval[freq[s]*t, 2*freq[s]*t - 1]`. This is again true for the same reason we discussed for *decode-step-constraint*. So, we can conclude that:
 
 > For streaming rANS: L=M*t, H=2*M*t - 1
 
@@ -758,5 +754,3 @@ def decode(encoded_bitarray, num_symbols):
 Whoosh! That concludes our discussion of making rANS practical. You should now be able to take this pseudocode and implement a working rANS compressor. There are some optimizations + parameter choices we can perform on streaming rANS, to make it even better. However, I will leave that discussion for some other time. Now I have to go back to meditating! The Asymmetric Numeral Systems story is not over yet...!
 
 **Vishnu, Mahesh:** Thanks Brahma! That was a great discussion. Lets take a few days to ruminate over this.. we will be back to finish the story!
-
-
