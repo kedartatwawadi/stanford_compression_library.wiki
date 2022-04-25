@@ -221,7 +221,7 @@ Okay, now that we have understood the encoding, lets try to understand the decod
 We start with the final state `x` and in each step try to decode the symbol and the previous state. 
 
 ```python
-def rans_base_decode_step(x)
+def rans_base_decode_step(x):
    # perform decoding
    
    return (s,x_prev)
@@ -292,7 +292,7 @@ x_prev = block_id*freq[s] + slot - cumul[s]
 
 Thus, the decoding can be described as follows:
 ```python
-def rans_base_decode_step(x)
+def rans_base_decode_step(x):
    # Step I: find block_id, slot
    block_id = x//M
    slot = x%M
@@ -754,3 +754,5 @@ def decode(encoded_bitarray, num_symbols):
 Whoosh! That concludes our discussion of making rANS practical. You should now be able to take this pseudocode and implement a working rANS compressor. There are some optimizations + parameter choices we can perform on streaming rANS, to make it even better. However, I will leave that discussion for some other time. Now I have to go back to meditating! The Asymmetric Numeral Systems story is not over yet...!
 
 **Vishnu, Mahesh:** Thanks Brahma! That was a great discussion. Lets take a few days to ruminate over this.. we will be back to finish the story!
+
+
