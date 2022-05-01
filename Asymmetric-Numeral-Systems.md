@@ -251,7 +251,7 @@ essentially given `x` we want to retrieve the symbol `s` and `x_prev`... but, I 
 ```python
 block_id = x_prev//freq[s]
 slot = cumul[s] + (x_prev % freq[s])
-x = block_id*M + cumul[s] + slot
+x = block_id*M + slot
 ```
 One thing to notice is that `0 <= slot < M`, as:
 ```python
@@ -265,7 +265,7 @@ Does this help?
 
 ```python
 # encode step 
-x = block_id*M + cumul[s] + slot
+x = block_id*M + slot
 
 # decode step:
 block_id = (x//M)
