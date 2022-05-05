@@ -38,7 +38,7 @@ Lets say we are given the sequence `3,2,4,1,5`. Then how can we form a single nu
 
 **Vishnu:** Umm, isn't this trivial? If we are given digits `3,2,4,1,5`, I can just form the number `x = 32415`
 **Brahma:** Thats right! this is what we do everyday in our lives. Lets however try to understand what we just did in a different way. What we are actually doing is the following: We are starting with the *state* `x = 0`, and then updating it as we see each symbol: 
-```
+```python
 x = 0  # <-- initial state
 x = x*10 + 3 # x = 3
 x = x*10 + 2 # x = 32
@@ -49,7 +49,7 @@ Thus, during the *encoding* we are start with state `x=0`, and then it increases
 Can either of you tell me how would you decode back the sequence if I give you the final state `32145`? 
 
 **Mahesh:** Sure, the we can decode the sequence as: 
-```
+```python
 symbols = []
 x = 32145 # <- final state
 
@@ -132,11 +132,11 @@ Notice that our compressor is using `log_2(10) = log_2(1/10)`, which validates t
 ### Theoretical rANS
 
 **Brahma:** Okay, before we go into the details of `rANS`, lets define some notation: as `x` is an integer, lets represent `prob[s]` using rational numbers:
-```
+```python
 prob[s] = freq[s]/M
 ```
 where `M = freq[0] + freq[1] + ... + freq[9]`. Here `freq[s]` is also called the "Frequency" of symbol `s`. Lets also define `cumul[s]`, the cumulative frequency. i.e: 
-```
+```python
 cumul[0] = 0
 cumul[1] = freq[0]
 cumul[2] = freq[0] + freq[1]
@@ -145,7 +145,7 @@ cumul[9] = freq[0] + freq[1] + ... + freq[8]
 ```
 
 For example:  if we limit ourselves to only the digits `{0,1,2}`:
-```
+```python
 freq -> [3,3,2], M = 8
 cumul -> [0,3,6]
 prob -> [3/8, 3/8, 2/8]
@@ -174,7 +174,7 @@ def encode(symbols):
 Any guesses on what the `rans_base_encode_step(x,s)` should be? 
 
 **Mahesh:** I think based on our discussion earlier, for *optimal* compression we want the state `x` to roughly increase as `x_next <- x/prob[s]`. Thus, in the notation you defined, I would say there has to be a term something similar to: 
-```
+```python
 x_next ~ (x//freq[s])*M
 ```
 
@@ -189,7 +189,7 @@ def rans_base_encode_step(x,s):
 ```
 
 Lets take a concrete example: If we consider our example distribution:
-```
+```python
 symbols = [0,1,2]
 freq -> [3,3,2], M = 8
 cumul -> [0,3,6]
@@ -207,9 +207,9 @@ step 4: s = 1 -> x = (38//3)*8 + 3 + (38%3) = 101
 Any observations: 
 **Vishnu:** One thing I noticed is that, if we choose the uniform probability scenario where `prob[s] = 1/10, for s in [0,9]` i.e. `freq[s] = 1, M = 10`, then we reduce to the symmetric numeral system formula!
 
-```
+```python
 # state update
-x_next = (x//freq[s])*M + cumul[s] + x%freq[s]
+x_next = (x//freq[s])*M + x%freq[s]
 
 # substitute freq[s] = 1, M = 10
 x_next = x*10 + s
@@ -307,7 +307,7 @@ def rans_base_decode_step(x):
 ```
 
 **Brahma:** Absolutely correct Vishnu! That is very precise. So that we all are on the same page, lets again go through our example: 
-```
+```python
 symbols = [0,1,2]
 freq -> [3,3,2], M = 8
 cumul -> [0,3,6]
@@ -315,7 +315,7 @@ cumul -> [0,3,6]
 and the sample input as `[1,0,2,1]` -> final state `x = 101`
 
 Lets see how the decoding goes:
-```
+```python
 x = 101
 
 # Step I
@@ -579,7 +579,7 @@ For example: we need to make sure that while we expand the state as: `x = x*2 + 
 **Brahma:** Okay, lets try to answer the final piece of the streaming rANS puzzle: the choice of the values `L, H`. Instead of trying to derive all possible values for `L,H`, I am going to straightaway present the solution given by Duda in his paper, and we will try to understand why that works: 
 
 The acceptable values for `L, H` for streaming rANS are:
-```
+```python
 L = M*t
 H = 2*M*t - 1
 ```
@@ -607,7 +607,8 @@ expand_op -> x_i = x_{i-1} + bit
 ```
 The `Interval[L,H]` should be small enough so that there is at max a single `i` for which `x_i in Interval[L,H]`. 
 
-I think it is easy to see that the second constraint, i.e. *decode-step-constraint* will be satisfied if we choose `L, H `as: `L, H <= 2L - 1`. The idea is simple.. if `x_{i-1} > L` for example,  then `x_i > 2L + bit > H`. Thus, there can be at max one `x_i` in the `Interval[L,H]`.  So, I think the choices given by Duda satisfy this constraint. 
+I think it is easy to see that the second constraint, i.e. *decode-step-constraint* will be satisfied if we choose `L, H `as: `L, H <= 2L - 1`. The idea is simple.. Lets assume that `x_{i-1} in interval[L,H`, i.e `x_{i-1} >= L`. Then `x_i = 2*x_{i-1} + bit >= 2*L > H`. Thus, if `x_{i-1}` is in the `Interval[L,H]`, then `x_{i}` cannot. Thus if `H <= 2L - 1`, then the *decode-step-constraint* is satisfied. 
+
 
 I am not sure how to ensure the first constraint is satisfied. 
 
@@ -631,7 +632,9 @@ M*t = rans_base_encode_step(freq[s]*t,s)
 Thus, as `rans_base_encode_step(x_shrunk, s)` is monotically increasing, if `freq[s]*t <= x_shrunk <= (2*freq[s] - 1)`, only then 
 `rans_base_encode_step(x_shrunk, s) in Interval[L,H]`. 
 
-So, to satisfy the  *encode-step-constraint*, we need to argue that, as we remove bits from `x_shrunk`, it will always end up in the `Interval[freq[s]*t, 2*freq[s]*t - 1]`. This is again true for the same reason we discussed for *decode-step-constraint*. So, we can conclude that:
+So, to satisfy the  *encode-step-constraint*, we need to argue that, as we remove bits from `x_shrunk`, it will always end up in the `Interval[freq[s]*t, 2*freq[s]*t - 1]`. This is again true for a similar argument as to what we discussed for *decode-step-constraint*. (I will again keep it an exercise for you to prove this!). 
+
+So, we can conclude that:
 
 > For streaming rANS: L=M*t, H=2*M*t - 1
 
