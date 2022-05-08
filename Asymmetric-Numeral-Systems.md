@@ -1,11 +1,13 @@
 
+# Asymmetric Numeral Systems
+
 **NOTE:** trying out a *new* format (actually  really old, from the days of Galileo, see *Systema cosmicum*).
 This is a dialogue between three friends *Brahma, Vishnu and Mahesh* who are trying to understand asymmetric numeral systems 
 
 
 ***
 
-### The Pre-intro
+## The Pre-intro
 
 **Vishnu:** I have been trying to read the paper [Asymmetric Numeral Systems](https://arxiv.org/abs/0902.0271) (ANS) by Jarek Duda, but have not made any progress. Have either of you made any progress? 
 
@@ -30,7 +32,7 @@ I found it is easier to start with `rANS` and then develop `tANS` as a consequen
 
 ***
 
-### The Introduction
+## The Introduction
 
 **Brahma:** Okay, lets start the story from the beginning:
 Lets say the problem is that we are given a sequence of digits in `[0,9]`, and we want to represent them with a single number `x`. 
@@ -111,6 +113,7 @@ def decode(bits, num_symbols):
 **Brahma:** Thats right Mahesh! Can you also comment on how well your "compressor" is compressing data?
 
 **Mahesh:**: Let me see: if we look at the `encode_step`, we are increasing it by a factor of 10 `x_next <- 10*x`. There is the small added symbol `s`, but it is quite small, compared to the state `x` after some time. As we use `~ log_2(x)` bits to represent the state. Increasing it 10 times, we are using `~log_2(10)` bits per symbol. 
+
 **Vishnu:** I see! So, we are effectively using around `log_2(10)` bits per symbol. I think that is *optimal* if all our digits `[0,9]` are equiprobable and have probability `1/10` each. But, what if the symbols are not equi-probable? I think in that case this "compressor" might do a bad job.
 
 **Brahma:** Good observation Vishnu! That is precisely correct. One thumb-rule we know from Information theory is that if a symbol occurs more frequently, it should use less bits than the symbol which occurs less frequently. In fact, we know that on average a symbol `s` with probability `prob[s]` should *optimally* use `log_2 (1/prob[s])` bits. 
@@ -120,22 +123,22 @@ avg. optimal bits for a symbol s = log_2 (1/prob[s])
 ```
 Notice that our compressor is using `log_2(10) = log_2(1/10)`, which validates the fact that our compressor is optimal if our symbols have probability `1/10`, but otherwise it is not. 
 
-**Vishnu:** I see! Thats a very useful thumb rule. I think our compressor will be "fixed" if the `encode_step` increases the state `x` as:
-`x_next ~ x* (1/prob[s])`. In that case, I think effectively our symbol s is using `log_2(1/prob[s])` bits. 
+**Vishnu:** Thats a very useful thumb rule. I think our compressor will be "fixed" if the `encode_step` increases the state `x` as:
+`x_next ~ x* (1/prob[s])`. In that case, effectively our symbol s is using `log_2(1/prob[s])` bits. 
 
-**Brahma:** Very good Vishnu! I think you have got the correct intuition here. In fact this is the core idea behind `rANS` encoding. Ohh, to answer Mahesh's question: what we were doing with our "compressor" was our usual `Symmetric Numeral System`, where the probability of all symbols is the same. We will now be discussing the `Asymmetric Numeral Systems` which will handle the case where the digits don't have the same probability. 
+**Brahma:** Very good Vishnu! You have got the correct intuition here. In fact this is the core idea behind `rANS` encoding. Ohh, to answer Mahesh's question: what we were doing with our "compressor" was our usual `Symmetric Numeral System`, where the probability of all symbols is the same. We will now be discussing the `Asymmetric Numeral Systems` which will handle the case where the digits don't have the same probability. 
 
 **Mahesh:** Ahh, cool! I now understand the title of the paper :)
 
 ***
 
-### Theoretical rANS
+## Theoretical rANS
 
 **Brahma:** Okay, before we go into the details of `rANS`, lets define some notation: as `x` is an integer, lets represent `prob[s]` using rational numbers:
 ```python
 prob[s] = freq[s]/M
 ```
-where `M = freq[0] + freq[1] + ... + freq[9]`. Here `freq[s]` is also called the "Frequency" of symbol `s`. Lets also define `cumul[s]`, the cumulative frequency. i.e: 
+where `M = freq[0] + freq[1] + ... + freq[9]`, i.e. the sum of frequencies of all symbols. Here `freq[s]` is also called the "Frequency" of symbol `s`. Lets also define `cumul[s]`, the cumulative frequency. i.e: 
 ```python
 cumul[0] = 0
 cumul[1] = freq[0]
@@ -178,7 +181,7 @@ Any guesses on what the `rans_base_encode_step(x,s)` should be?
 x_next ~ (x//freq[s])*M
 ```
 
-**Brahma:** Very good Mahesh! In fact the true `rans_base_encode_step` is as follows:
+**Brahma:** Very good Mahesh! In fact the true `rans_base_encode_step` is quite close to what you suggested, and is as follows:
 
 ```python
 
@@ -204,21 +207,21 @@ step 3: s = 2 -> x = (8//2)*8 + 6 + (8%2) = 38
 step 4: s = 1 -> x = (38//3)*8 + 3 + (38%3) = 101
 ```
 
-Any observations: 
+Any observations?
+
 **Vishnu:** One thing I noticed is that, if we choose the uniform probability scenario where `prob[s] = 1/10, for s in [0,9]` i.e. `freq[s] = 1, M = 10`, then we reduce to the symmetric numeral system formula!
 
 ```python
-# state update
-x_next = (x//freq[s])*M + x%freq[s]
+# rANS state update
+x_next = (x//freq[s])*M + cumul[s] +  x%freq[s]
 
 # substitute freq[s] = 1, M = 10
 x_next = x*10 + s
 ```
 
-**Brahma:** Good observation Vishnu! We indeed reduce to the symmetric numeral system, if all the probabilities are equal; which is good news! 
-Okay, now that we have understood the encoding, lets try to understand the decoding. The decoding also proceeds in a similar fashion: 
+**Brahma:** Indeed! We reduce to the symmetric numeral system, if all the probabilities are equal; which is good news! 
 
-We start with the final state `x` and in each step try to decode the symbol and the previous state. 
+Okay, now that we have understood the encoding, lets try to understand the decoding. The decoding also proceeds in a similar fashion: we start with the final state `x` and in each step try to decode the symbol and the previous state. 
 
 ```python
 def rans_base_decode_step(x):
@@ -244,7 +247,7 @@ So let me start by writing that down:
 ```python
 x = (x_prev//freq[s])*M + cumul[s] + (x_prev % freq[s])
 ```
-essentially given `x` we want to retrieve the symbol `s` and `x_prev`... but, I am not sure how to make progress (:-|)
+Given `x` we want to retrieve the symbol `s` and `x_prev`... but, I am not sure how to make progress (:-|)
 
 **Brahma:** Good start Mahesh. Let me give you a hint, we can write the encoding step as follows: 
 
@@ -261,7 +264,7 @@ slot = cumul[s] + (x_prev % freq[s])
 ```
 Does this help? 
 
-**Mahesh:** Aha! yes, I think as `slot < M`, one can think of it as the remainder on dividing `x` with `M`. So, I can retrieve the `block_id` and `slot` as:
+**Mahesh:** Aha! yes, I think as `0 <= slot < M`, one can think of it as the remainder on dividing `x` with `M`. So, I can retrieve the `block_id` and `slot` as:
 
 ```python
 # encode step 
@@ -274,13 +277,13 @@ slot = (x%M)
 
 **Brahma:** Good job Mahesh! That is a good first step. Vishnu, can you go ahead and retrieve `s, x_prev` from `slot, block_id`? 
 
-**Vishnu:** Let me give it a shot: we know that `0 <= slot < M`. But we know a bit more about the slot: 
+**Vishnu:** We know that `0 <= slot < M`. But we know a bit more about the slot: 
 ```python
 slot = cumul[s] + (x_prev % freq[s])
      < cumul[s] +  freq[s]
      = cumul[s+1]
 
-Thus, 
+i.e.
 cumul[s] <= slot < cumul[s+1]
 ```
 So, once we obtain the `slot`, we can just do a linear/binary search over the list `[cumul[0], cumul[1], ... cumul[9], M]` to decode `s`. 
@@ -324,7 +327,7 @@ slot = 101%8 = 5
 
 # Step II
 cumul_array = [0, 3, 6, 8]
-as 3 <= slot < 6, the decoded symbol is 1
+as 3 <= slot < 6, the decoded symbol s=1
 
 # Step III
 x_prev = 12*3 + 5 - 3
@@ -384,7 +387,7 @@ One think I noticed is that, as the state is growing by a factor of `~ 1/prob[s]
 
 ***
 
-### Streaming rANS
+## Streaming rANS
 
 **Brahma:** Okay, hope you guys had time to revise on the base `rANS` step. Lets now talk about how to make it practical. As you recall, every time we call the the `x = rans_base_encode_step(x,s)`, we are typically increasing the state `x` exponentially. Thus, we need some way to limit this growth.
  
@@ -392,7 +395,7 @@ The methodology employed by Jarek Duda in his paper is ingenious, but at the sam
 
 **Mahesh**: Even before we go into the details, I have a fundamental question: as a final step of `rANS`, we represent state `x` using `ceil(log_2(x))` bits. However, if `x` is always going to lie in the range `[L,H]`, we can at maximum transmit `ceil(log_2(H))` bits of information, which doesn't seem much. 
 
-**Brahma:** Sharp observation Mahesh. In the theoretical `rANS` discussion, the only bits we write out are at the end, and are equal to `ceil(log_2(x))`. It is clear that this is not going to work out if `x` is not growing. So, in the `streaming rANS` case, along with writing out the final state at the end, we stream out a few bits after we encode every symbol. Thus, the new encoding structure looks like this: 
+**Brahma:** Sharp observation Mahesh. In the theoretical `rANS` discussion, the only bits we write out are at the end, and are equal to `ceil(log_2(x))`. It is clear that this is not going to work if `x` is not growing. So, in the `streaming rANS` case, along with writing out the final state at the end, we stream out a few bits after we encode every symbol. Thus, the new encoding structure looks like this: 
 
 
 ```python
@@ -425,7 +428,7 @@ As you can see, the new `encode_step` doesn't just update the state `x`, but it 
 
 2. Another interesting I noticed is that you prepend `out_bits` to the final `encoded_bitarray`. I am guessing this is because the `rANS` decoding decodes symbols in the reverse order right? 
 
-**Brahma:** That is right Vishnu! similar to `rANS` decoding, the `streaming rANS` decoder also proceeds in the reverse direction, and hence needs to access the bits in the reversed order. 
+**Brahma:** That is right Vishnu! similar to `rANS` decoding, the `streaming rANS` decoder also proceeds in the reverse direction, and hence needs to access the bits in the reversed order. (NOTE: prepending could be a bit tricky and slow, due to repeated memory allocations.. but lets worry about the speed later!)
 
 Lets now take a look at the decoder structure in case of `streaming rANS`: 
 
@@ -448,7 +451,7 @@ def decode(encoded_bitarray, num_symbols):
     symbols = []
     for _ in range(num_symbols):
         # decoding step
-        s, x, num_bits_step = decode_step(x, encoded_bitarray[:num_bits_read])
+        s, x, num_bits_step = decode_step(x, encoded_bitarray[num_bits_read:])
         symbols.append(s)
 
         # update num_bits_read counter
@@ -482,7 +485,7 @@ Any thoughts Vishnu?
 
 **Vishnu:** Hmm, lets look at the `encode_step` function. We still have the `rans_base_encode_step(x_shrunk,s)` call as before; but before this base encode step, we seem to modify the state `x -> x_shrunk` using the `shrink_state(x)` function call, which as the name suggests is probably making the state smaller. 
 
-Oh! I think I understand intuitively what is happening: We know that the input state `x` to `encode_step` lies in the range `[L,H]`. We also know that typically `rans_base_encode_step` increases the state; Thus, to ensure `x_next` lies in `[L,H]`, we shrink `x -> x_shrunk` beforehand.  
+I think I understand intuitively what is happening: We know that the input state `x` to `encode_step` lies in the range `[L,H]`. We also know that typically `rans_base_encode_step` increases the state; Thus, to ensure `x_next` lies in `[L,H]`, we shrink `x -> x_shrunk` beforehand.  
 
 **Brahma:** Thats right! The main function of `shrink_state` is indeed to reduce the state `x -> x_shrunk`, so that *after* encoding symbol `s` using the `rans_base_encode_step`, the output state, `x_next` lies in `[L,H]`. 
 
@@ -565,6 +568,7 @@ def expand_state(x_shrunk, enc_bitarray):
     x = x_shrunk
     while x not in Interval[L,H]:
         x = x*2 + enc_bitarray[num_bits_step]
+        num_bits_step += 1
     return x, num_bits_step
 ```
 
@@ -723,6 +727,7 @@ def expand_state(x_shrunk, enc_bitarray):
     x = x_shrunk
     while x not in Interval[L,H]:
         x = x*2 + enc_bitarray[num_bits_step]
+        num_bits_step += 1
     return x, num_bits_step
 
 def decode_step(x, enc_bitarray):
@@ -758,4 +763,187 @@ Whoosh! That concludes our discussion of making rANS practical. You should now b
 
 **Vishnu, Mahesh:** Thanks Brahma! That was a great discussion. Lets take a few days to ruminate over this.. we will be back to finish the story!
 
+***
 
+## rANS in practice
+
+**Brahma:** Allright! Now that we have understood the `Streaming rANS` algorithm, lets try to understand the speed of the algorithm, and see what all modifications we can do to make the encoding/decoding faster. 
+
+Lets start with the parameter choices. One of the most fundamental parameters is `M = sum of freqs`. As a reminder, given the input probability distribution, `prob[s]`, we chose the values `freq[s]` and `M` so that: 
+```
+prob[s] ~ freq[s]/M
+```
+Any thoughts on how the choice of `M` impacts the `rANS` algorithm?
+
+**Vishnu:** I think as for the compression performance is concerned, we probably want `M` as high as possible so that the approximation `prob[s] ~ freq[s]/M` is good. As for speed: lets' take a re-look at `rans_base_encode_step` and `rans_base_decode_step`:
+
+
+```python
+def rans_base_encode_step(x,s):
+   x_next = (x//freq[s])*M + cumul[s] + x%freq[s]
+   return x_next
+
+def rans_base_decode_step(x):
+   # Step I: find block_id, slot
+   block_id = x//M
+   slot = x%M
+   
+   # Step II: Find symbol s
+   s = find_bin(cumul_array, slot) 
+   
+   # Step III: retrieve x_prev
+   x_prev = block_id*freq[s] + slot - cumul[s]
+
+   return (s,x_prev)
+
+```
+
+If we look at the `rans_base_encode_step`, we have a multiplication with `M` (` x_next = (x//freq[s])*M + ...`). Choosing `M` to be a power of `2` will make this multiplication a bit-shift and slightly speed up the encoding. 
+
+Also, if we look at the `rans_base_decode_step`, we have operations such as 
+```python
+# Step I: find block_id, slot
+block_id = x//M
+slot = x%M
+```
+I think both of these operations should be faster if `M = 2^r` for some `r`. 
+
+**Brahma:** Thats a good observation Vishnu. Indeed in practice, `M` is chosen to be of the form `M=2^r`, typically `M = 2^{16}` or higher for sufficient precision. 
+
+> **M = 2^r** i.e. M is typically chosen to be a power of 2
+
+**Vishnu:** I however noticed that even after the `M=2^r` change, the `rans_base_encode_step` is still probably slow because of the division by `freq[s]` (`x_next = (x//freq[s])*M + ...`). 
+
+Also, `rans_base_decode_step` seems to be dominated by the binary search over the `cumul[s]` array:
+
+```python
+# Step II: Find symbol s
+s = find_bin(cumul_array, slot) 
+```
+Any idea if we can speed this up?
+
+**Brahma:** Good observations Vishnu! Indeed we need to address these bottlenecks. As far as the `rans_base_encode_step` is concerned the division by `freq[s]` can be sped up a bit by pre-processing reciprocals `1/freq[s]` and multiplying by them. Check out the [nice blog](https://fgiesen.wordpress.com/2014/02/18/rans-with-static-probability-distributions/) by Fabian Giesen on the same:  on the same. 
+
+As far as the `find_bin` step is concerned, unfortunately there is no simple way to make it fast, without changing the `rANS` algorithm itself! This is again mentioned in the [blog](https://fgiesen.wordpress.com/2014/02/18/rans-with-static-probability-distributions/) link by Fabian, in a modification which he refers to as the *alias method*. 
+
+I will leave it as an exercise for you to look through the details of the *alias method*. The end result is however that instead of taking `log(alphabet size)` comparisons for the binary search, we now only need a single comparison during the base decoding. This however leads to making the base encoding a bit slower, essentially shifting the compute from encoding to decoding! 
+
+
+**Vishnu:** Wow! definitely sounds interesting. 
+
+**Mahesh:** Thanks Brahma! It is nice to see tricks to speed up the `rans_base_encoding/decoding steps`. I however wonder if we have been giving too much emphasis on speeding the base steps. The encoding for example also includes the `shrink_state` state, which we haven't thought about. Maybe we should look into how to speed those up?
+
+**Brahma:** That is right Mahesh, we can do a few things to speed up `shrink_state` and `expand_state` functions. Let me start by writing them down again: 
+
+```python
+
+# [L,H] ->  range in which the state lies
+L = M*t
+H = 2*L - 1
+
+
+def shrink_state(x):
+   # initialize the output bitarray
+   out_bits = BitArray()
+
+   # shrink state until we are sure the encoded state will lie in the correct interval
+   while rans_base_encode_step(x,s) not in Interval[freq[s]*t,2*freq[s]*t - 1]:
+       out_bits.append(x%2)
+       x = x//2
+   x_shrunk = x
+   return x_shrunk, out_bits
+
+
+def expand_state(x_shrunk, enc_bitarray):
+    # init
+    num_bits_step = 0
+
+    # read in bits to expand x_shrunk -> x
+    x = x_shrunk
+    while x not in Interval[L,H]:
+        x = x*2 + enc_bitarray[num_bits_step]
+    return x, num_bits_step
+
+```
+
+If you notice, in both  `shrink_state` and `expand_state`, we are streaming out/in 1 bit at a time. Due to the memory layout on modern computer architectures where the memoery unit is of size 32-bits/64-bits, this might be slower than say accessing a byte at a time. 
+
+Any thoughts on how we can modify the algorithm to read/write more than one bit at a time?
+
+**Mahesh:** I think i got this! If you recall, our choice of range `H=2*L - 1`, was chosen mainly because we are reading in/out one bit at a time. If we choose, `H = 256*L - 1` for example, I think we should be able to write `8` bits at a time, and still guarantee everything works out fine. 
+
+The new `shrink_state` and `expand_state` would then be: 
+
+
+```python
+
+# [L,H] ->  range in which the state lies
+b = 8 # for example
+b_factor = (1 << NUM_OUT_BITS) # 2^NUM_OUT_BITS
+L = M*t
+H = b_factor*L - 1 
+
+
+def shrink_state(x):
+   # initialize the output bitarray
+   out_bits = BitArray()
+
+   # shrink state until we are sure the encoded state will lie in the correct interval
+   while rans_base_encode_step(x,s) not in Interval[freq[s]*t,b_factor*freq[s]*t - 1]:
+       out_bits.append(x%b_factor)
+       x = x//b_factor
+   x_shrunk = x
+   return x_shrunk, out_bits
+
+
+def expand_state(x_shrunk, enc_bitarray):
+    # init
+    num_bits_step = 0
+
+    # read in bits to expand x_shrunk -> x
+    x = x_shrunk
+    while x not in Interval[L,H]:
+        x = x*b_factor + to_uint(enc_bitarray[num_bits_step:num_bits_step+b])
+        num_bits_step += b
+    return x, num_bits_step
+
+```
+
+I think that should satisfy the constraints we had laid out for the `strink_state` and `expand_state` functions, but allow us to stream out `b` bits at a time. 
+
+**Brahma:** Very good Mahesh! The code indeed gets a bit complicated, but this does lead to a significant speed-up! In practice, `b` is typically chosen as `b=8, 16` (byte, word), or even `b=32` if the architecture supports it. 
+
+Although we have been mainly talking in terms of psuedo-code, we can look at the encode/decode times, thanks to [implementations](https://github.com/rygorous/ryg_rans) provided by Fabian Giesen.
+
+
+```python
+# reading/writing one byte at a time
+rANS encode:
+9277880 clocks, 12.1 clocks/symbol (299.6MiB/s)
+9276952 clocks, 12.1 clocks/symbol (299.7MiB/s)
+...
+rANS: 435113 bytes
+14754012 clocks, 19.2 clocks/symbol (188.4MiB/s)
+14723258 clocks, 19.2 clocks/symbol (188.8MiB/s)
+...
+decode ok!
+
+
+# reading/writing 32 bits at a time:
+rANS encode:
+7726256 clocks, 10.1 clocks/symbol (359.8MiB/s)
+7261792 clocks, 9.4 clocks/symbol (382.8MiB/s)
+...
+rANS: 435116 bytes
+12159778 clocks, 15.8 clocks/symbol (228.6MiB/s)
+12186790 clocks, 15.9 clocks/symbol (228.1MiB/s)
+...
+decode ok!
+
+```
+
+As you can see the speed up from going from `b=8` to `b=32` is quite significant! Note that getting such fast encoders/decoders is no mean feat. You should definitely take a look at the [source code](https://github.com/rygorous/ryg_rans), to see how he implements this!
+
+**Vishnu:** Wow, those numbers are quite incredible! I glanced through the github page, and noticed that these are some interlaced/SIMD rANS encoder/decoders there. What are these?
+
+**Brahma:** TODO
