@@ -946,4 +946,49 @@ As you can see the speed up from going from `b=8` to `b=32` is quite significant
 
 **Vishnu:** Wow, those numbers are quite incredible! I glanced through the github page, and noticed that these are some interlaced/SIMD rANS encoder/decoders there. What are these?
 
-**Brahma:** TODO
+**Brahma:** Ahh! One thing you might note is that even though we have been able to significantly speed up the `rANS` encoders/decoders, they are still inherently sequential. This is a pity, considering the modern computer architectures have bumped up their compute through parallelization features such as: instruction level parallelism (ILP), multiple cores, SIMD cores (single instruction multiple data) and even GPUs. In a way, inspite of having SIMD cores, GPUs etc. our encoder is only currently using a core to run the encoder/decoder. 
+
+Any idea how we can parallelize our encoders/decoders? 
+
+
+**Vishnu:** Yes, I think we could cut the data into multiple chunks and encode/decode each chunk independently in parallel. 
+
+**Brahma:** Thats right Vishnu. Typically there are some threading overheads to doing things in this manner. One can however be a bit more smarter about it, and avoid any significant overheads. Fabian in his [paper](https://arxiv.org/abs/1402.3392),  explains how to achieve good performance with this parallelization, without incurring significant overheads. I myself have not read it yet, so would be great if either of you could do that for me! 
+
+What however struct me even more is that we can interleave two encoders/decoders together and eveen using a single core, thanks to instruction level parallelism, one can achieve some speed up. This is explained well in the blog and [blog](https://fgiesen.wordpress.com/2015/12/21/rans-in-practice/). We can also run the `interleaved rANS` variant, and compare the numbers for ourselves: 
+
+```python
+
+# rANS decoding 
+8421148 clocks, 11.0 clocks/symbol (330.1MiB/s)
+8673588 clocks, 11.3 clocks/symbol (320.5MiB/s)
+...
+
+# interleaved rANS decoding
+5912562 clocks, 7.7 clocks/symbol (470.2MB/s)
+5775046 clocks, 7.5 clocks/symbol (481.4MB/s)
+....
+
+# interleaved SIMD rANS decoding:
+3898854 clocks, 5.1 clocks/symbol (713.0MB/s)
+3722360 clocks, 4.8 clocks/symbol (746.8MB/s)
+...
+
+```
+
+**Mahesh:** Thanks Brahma for all the useful references! It is great to see the incredible speedups after system optimizations. 
+
+I am wondering if it is possible to take an entire different approach to speeding up the `rANS` encoding/decoding algorithms, which is *caching*. Considering our state is always limited to `[L,H]`, in a way one can think of the encoding for example as a mapping from: `[L,H]` and the `alphabet set` to `[L,H]`. Thus, we just need to fill in these tables once and then it is just a matter of looking at the table for  Would that work out? 
+
+
+```python
+# rANS encode_step function
+encode_step(x, s) -> x_next, bits
+
+## cached encoding:
+# pre-process and cache the output of encode_step into a lookup table
+encode_lookup_table[x, s] -> x_next, bits
+```
+
+**Brahma:** Good observation Mahesh! That is yet another way to speed up `rANS`, and is in fact a good segue to the `tANS` i.e. the `table ANS` variant. I will however leave the `tANS` discussion for some other day! 
+
