@@ -992,3 +992,206 @@ encode_lookup_table[x, s] -> x_next, bits
 
 **Brahma:** Good observation Mahesh! That is yet another way to speed up `rANS`, and is in fact a good segue to the `tANS` i.e. the `table ANS` variant. I will however leave the `tANS` discussion for some other day! 
 
+***
+## Table ANS (tANS)
+
+**Brahma:** Even before we get started on *caching* our rANS encoder/decoders, lets take a minute to understand what is caching and what are the caveats which come with it. 
+
+Well, the idea of caching is quite simple: if there is some operation which you are doing repeatedly, you might as well just do it once as a part of pre-processing, (or even better during compile time) and then store this result in a lookup table. Now, when we need to perform this computation again, we can just look at our lookup table and retrieve the result. No need to repeat the computation! 
+
+This surely must be faster than doing the computation? Well, to answer this question, we need to ask another question: 
+
+> How much time it takes to retrieve a value stored in a lookup table?
+
+Unfortunately, the answer to this question is not as straightforward, due to the complex memory structure (for good reasons!) we have in modern computer architectures. But the thumb rule is that, if the lookup table is small, it is going to be fast, if it is large then it will probably not be worth it. 
+
+To be more specific: if the table is small (typically smaller than a few MBs) then it resides in the L1/L2 or L3 cache (also known as LLC -> Last Level cache). The L1/L2/L3 get progressively slower, but take about ` < 10 cycles` which is quite fast. But, if your lookup table size is larger, then the lookup table resides on the `RAM` (i.e. the main memory), which is much slower with reading times `~100 cycles`. 
+
+Here is a screenshot on the memory layout from the excellent [MIT OCW lecture series](https://ocw.mit.edu/courses/6-172-performance-engineering-of-software-systems-fall-2018/)
+
+<img width="1090" alt="image" src="https://user-images.githubusercontent.com/1708665/167315248-0c5bcb46-0c01-4498-99d6-41c7644c38a2.png">
+
+So, the thumb-rule we need to keep in mind while designing *caching* based methods is to keep the tables small. The larger the table, the more likely it is that we are going to get *cache-misses* (i.e. accessing data from the RAM), which is quite slow. 
+
+This thumb-rule should suffice for our discussion, but if you are interested in reading more on this, feel free to look at the following references:
+
+1. https://arstechnica.com/gadgets/2002/07/caching/
+2. https://ocw.mit.edu/courses/6-172-performance-engineering-of-software-systems-fall-2018/
+
+
+**Brahma:** Okay, now that we have a memory model as a reference, lets think about how we can go about *caching* rANS.  For simplicity lets assume the following: 
+
+```python
+M = 2^r
+L = M
+H = 2M - 1
+A -> alphabet size
+```
+i.e. we are choosing `t=1` and `M` to be a power of `2`. Lets try to think of what the decoding will look like first. Mahesh any thoughts?
+
+**Mahesh:** Hmm, let me start by writing the `decode_step` function:
+```python
+def decode_step(x, enc_bitarray):
+    # decode s, retrieve prev state
+    s, x_shrunk = rans_base_decode_step(x)
+
+    # expand back x_shrunk to lie in Interval[L,H]
+    x_prev, num_bits_step = expand_state(x_shrunk, enc_bitarray)
+    return s, x_prev, num_bits_step
+```
+I don't think there is a direct way to *cache* the entire `decode_step` function into a lookup table, as the `enc_bitarray` input is not finite in size, but we could probably cache the functions `rans_base_decode_step` and `expand_state` into individual lookup tables. 
+
+Let me start by thiking about `rans_base_decode_step(x)` first. This is just a mapping from `x in [L,H]` to `x_shrunk, s`. So the lookup table has `M` rows, each row consisting of the decoded symbol `s` and `x_shrunk`. 
+
+As for the `expand_state(x_shrunk, enc_bitarray)` function, it is a bit confusing as one of the inputs is `enc_bitarray`, so it is not obvious to me how to cache this function. 
+
+**Brahma:** Good start Mahesh! You are right that the `expand_state(x_shrunk, enc_bitarray)` in the current form is not amenable to caching. But, we can modify the `expand_state` function appropriately to make it cachable!
+
+It is easiest to think about this in the binary alphabet. 
+Lets say `r=5, i.e. M = 2^5`, then
+```python
+L =    M = 100000b
+H = 2L-1 = 111111b
+```
+and so the state `x` always looks like `1zzzzzb` where `z` is any bit. Does this give any hints? 
+
+**Vishnu:** Ahh! I see, so after choosing `M=2^r` and looking in the binary alphabet, it is quite easy to imagine what `expand_state` is doing. For example: if `x_shrunk = 101` then, the expanded state `x` will look like `101zzzb` where `z` are the bits we read from the encoded bitstream. 
+
+Thus, we can simplify the `expand_state` function as:
+```python
+
+M = 2^r
+L = M
+H = 2L - 1
+
+####### Original expand_state func ############
+def expand_state(x_shrunk, enc_bitarray):
+    # init
+    num_bits_step = 0
+
+    # read in bits to expand x_shrunk -> x
+    x = x_shrunk
+    while x not in Interval[L,H]:
+        x = x*b_factor + to_uint(enc_bitarray[num_bits_step:num_bits_step+b])
+        num_bits_step += b
+    return x, num_bits_step
+
+######## New expand_state func #################
+def expand_state(x_shrunk, enc_bitarray):
+    # if x_shrunk = 101, num_bits_step = (5+1) - 3
+    num_bits_step = (r+1) - ceil(log2(x_shrunk+1))
+
+    # get the new state:
+    x = (x_shrunk << num_bits_step) + to_uint(enc_bitarray[:num_bits_step])
+
+    return x, num_bits_step
+```
+
+Given the new `expand_state` function, we can convert it into a lookup table which outputs `num_bits_step`. 
+```python
+num_bits_step = expand_state_num_bits_table[x_shrunk]
+```
+As `x_shrunk` lies in `Interval[freq[s], 2*freq[s] - 1]`, the `expand_state_num_bits_table` lookup table will at most have `M` rows. 
+
+**Brahma:** Great job Vishnu! That is indeed the correct way to go about things. To summarise, here is how the new decoding will look like: 
+
+
+```python
+M = 2^r
+L = M
+H = 2L - 1
+
+def rans_base_decode_step(x):
+   ...
+   return (s,x_prev)
+
+def get_expand_state_num_bits(x_shrunk):
+    # if x_shrunk = 101, num_bits_step = (5+1) - 3
+    num_bits_step = (r+1) - ceil(log2(x_shrunk+1))
+
+    return num_bits_step
+
+### build the tables ###
+# NOTE: this is a one time thing which can be done at the beginning of decoding
+# or at compile time
+
+rans_base_decode_table_s = {} # stores s
+rans_base_decode_table_x_prev = {} # stores x_prev
+for x in Interval[L,H]:
+    s, x_prev = rans_base_decode_step(x)
+    rans_base_decode_table_s[x] = s
+    rans_base_decode_table_x_prev[x] = x_prev
+
+expand_state_num_bits = {} # stores num_bits to read from bitstream
+for s in Alphabet:
+    for x_shrunk in Interval[freq[s], 2*freq[s] - 1]:
+        expand_state_num_bits[x] = get_expand_state_num_bits(x_shrunk)
+
+
+### the cached decode_step ########
+def decode_step_cached(x, enc_bitarray):
+    # decode s, retrieve prev state
+    s = rans_base_decode_table_s[x]
+    x_shrunk = rans_base_decode_table_x_prev[x]
+
+    # expand back x_shrunk to lie in Interval[L,H]
+    num_bits_step = expand_state_num_bits[x_shrunk]
+
+    # get the new state:
+    x_prev = (x_shrunk << num_bits_step) + to_uint(enc_bitarray[:num_bits_step])
+    return s, x_prev, num_bits_step
+
+```
+
+That's it! this completes the `cached rANS` decoder. Let's also analyse how big our lookup tables are: 
+
+```python
+M = 2^r, L = M, H = 2L - 1
+rans_base_decode_table_s #M rows, stores symbol s in Alphabet
+rans_base_decode_table_x_prev #M rows, stores state x_prev in [L,H]
+expand_state_num_bits  #M rows, stores num_bits (integer <= r)
+```
+So, the decoding lookup tables are reasonable in terms of size! for `M = 2^16`, the size of the table is `~200KB` which is not bad!
+
+Does this make sense? 
+
+**Mahesh:** Nice! wondering 
+Notice how our simplified `expand_state` function for `M=2^r` can also be used in non-cached `rANS`. 
+
+Lets think about caching the `encode_step` function as is: essentially it is a mapping from 
+```python
+x in [L,H] #of size R 
+s in alphabet #of size A 
+
+TO x_next, out_bits
+```
+Thus, we need to build a lookup table with `M*A` rows, each row having two entries: `x_next, out_bits`. For typical use cases, `A = 256`, `M = 2^16`, the table is going to have `2^24` rows. Assuming that each row consisting of `x_state, out_bits` takes `2 bytes` to store, this would correspond to a lookup table of size at least `32MB`, which is quite significant. 
+
+Lets
+
+
+**Mahesh:** Yes, let me take a stab: even though the `encode_step` function itself is a lookup table with `R*A` rows, I think we can improve upon this by looking at the structure of the `encode_step` function. 
+
+Lets start by writing the `encode_step` function structure again: 
+
+```python
+def encode_step(x,s):
+   # shrink state x before calling base encode
+   x_shrunk, out_bits = shrink_state(x, s)
+
+   # perform the base encoding step
+   x_next = rans_base_encode_step(x_shrunk,s)
+   
+   return x_next, out_bits
+```
+
+Lets start by looking at `rans_base_encode_step(x_shrunk,s)` function first,  We know that the input state `x_shrunk` lies in `[freq[s]*t, 2*freq[s]*t - 1]`. Thus, we can replace `rans_base_encode_step(x_shrunk,s)` with a lookup table of size: `sum(freq[s]*t*)
+
+```python
+# shrink state x before calling base encode
+x_shrunk, out_bits = shrink_state(x, s)
+
+
+### Cached version
+
+```
