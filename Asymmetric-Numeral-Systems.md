@@ -889,6 +889,8 @@ def shrink_state(x):
    out_bits = BitArray()
 
    # shrink state until we are sure the encoded state will lie in the correct interval
+    x_shrunk = x
+
    while rans_base_encode_step(x,s) not in Interval[freq[s]*t,b_factor*freq[s]*t - 1]:
        out_bits.append(x%b_factor)
        x = x//b_factor
@@ -1093,7 +1095,9 @@ num_bits_step = expand_state_num_bits_table[x_shrunk]
 ```
 As `x_shrunk` lies in `Interval[freq[s], 2*freq[s] - 1]`, the `expand_state_num_bits_table` lookup table will at most have `M` rows. 
 
-**Brahma:** Great job Vishnu! That is indeed the correct way to go about things. To summarise, here is how the new decoding will look like: 
+**Brahma:** Great job Vishnu! That is indeed the correct way to go about things. Notice how our simplified `expand_state` function for `M=2^r` can also be used in non-cached `rANS`. 
+
+To summarise the here is how the new rans cached decoding will look like: 
 
 
 ```python
@@ -1115,14 +1119,17 @@ def get_expand_state_num_bits(x_shrunk):
 # NOTE: this is a one time thing which can be done at the beginning of decoding
 # or at compile time
 
+# define the tables
 rans_base_decode_table_s = {} # stores s
 rans_base_decode_table_x_prev = {} # stores x_prev
+expand_state_num_bits = {} # stores num_bits to read from bitstream
+
+# fill the tables
 for x in Interval[L,H]:
     s, x_prev = rans_base_decode_step(x)
     rans_base_decode_table_s[x] = s
     rans_base_decode_table_x_prev[x] = x_prev
 
-expand_state_num_bits = {} # stores num_bits to read from bitstream
 for s in Alphabet:
     for x_shrunk in Interval[freq[s], 2*freq[s] - 1]:
         expand_state_num_bits[x] = get_expand_state_num_bits(x_shrunk)
@@ -1153,10 +1160,14 @@ expand_state_num_bits  #M rows, stores num_bits (integer <= r)
 ```
 So, the decoding lookup tables are reasonable in terms of size! for `M = 2^16`, the size of the table is `~200KB` which is not bad!
 
-Does this make sense? 
+Does that make sense?
 
-**Mahesh:** Nice! wondering 
-Notice how our simplified `expand_state` function for `M=2^r` can also be used in non-cached `rANS`. 
+**Mahesh:** Nice! Yes, it does make lot of sense. I believe the construction for `L = M*t` for a general `t` is also similar. We still need to assume `M = 2^r` for our caching to work I suppose. 
+
+**Brahma:** Thats right Mahesh! `M=2^r` does simplify things quite a bit. As we will see, it will also simplify the `encode_step` caching. Do you want to try *caching* the encoding? 
+
+**Mahesh:** Sure, let me give it a shot. 
+
 
 Lets think about caching the `encode_step` function as is: essentially it is a mapping from 
 ```python
@@ -1170,9 +1181,7 @@ Thus, we need to build a lookup table with `M*A` rows, each row having two entri
 Lets
 
 
-**Mahesh:** Yes, let me take a stab: even though the `encode_step` function itself is a lookup table with `R*A` rows, I think we can improve upon this by looking at the structure of the `encode_step` function. 
-
-Lets start by writing the `encode_step` function structure again: 
+**Mahesh:** Yes, let me take a stab: Lets start by writing the `encode_step` function structure again: 
 
 ```python
 def encode_step(x,s):
@@ -1185,13 +1194,59 @@ def encode_step(x,s):
    return x_next, out_bits
 ```
 
-Lets start by looking at `rans_base_encode_step(x_shrunk,s)` function first,  We know that the input state `x_shrunk` lies in `[freq[s]*t, 2*freq[s]*t - 1]`. Thus, we can replace `rans_base_encode_step(x_shrunk,s)` with a lookup table of size: `sum(freq[s]*t*)
+Lets start by looking at `rans_base_encode_step(x_shrunk,s)` function first,  We know that the input state `x_shrunk` lies in `[freq[s], 2*freq[s] - 1]`. Thus, we can replace `rans_base_encode_step(x_shrunk,s)` with a lookup table: 
 
 ```python
-# shrink state x before calling base encode
-x_shrunk, out_bits = shrink_state(x, s)
+base_encode_step_table = {} # contains the next state x_next
+for s in Alphabet:
+    for x_shrunk in Interval[freq[s], 2*freq[s] - 1]:
+        base_encode_step_table[x_shrunk, s] = rans_base_encode_step(x_shrunk,s)
+```
+
+The `base_encode_step_table` indexed by `(x_shrunk, s)` should contain in total `sum(freq[s]) = M` elements. 
 
 
-### Cached version
+Now, coming to the `shrink_state(x,s)`, I think it might again help visualizing the state `x` in the binary alphabet.
 
+Lets again take the same example. Say `r=5, i.e. M = 2^5`, then
+```python
+L =    M = 100000b
+H = 2L-1 = 111111b
+```
+and so the state `x` always looks like `1zzzzzb` where `z` is any bit. If you recall, the `shrink_state` function basically streams out the lower bits of the state `x`, until it is in the `Interval[freq[s], 2*freq[s] - 1]`. 
+
+Now, lets say, `freq[s] <= 2^e < (2*freq[s] - 1)`. Then we know the following: 
+1. For any `x_shrunk in [2^e, 2*2^e - 1]`, we need to output `r-e` bits. 
+2. For any `x_shrunk in [2^{e-1}, 2*2^{e-1} - 1]`, we need to output `r-e+1` bits. 
+
+Note that there can be one and only one integer `e` satisfying the condition. Also, note that due to the size of the interval `[Freq[s], 2*freq[s] - 1]`, we eeither output `r-e` or `r-e+1` bits, no other scenario can occur. This should help us simplify the `shrink_state` function as follows: 
+
+```python
+M = 2^r
+L = M
+H = 2L - 1
+
+####### Original shrink_state func ############
+def shrink_state(x):
+   # initialize the output bitarray
+   out_bits = BitArray()
+
+   # shrink state until we are sure the encoded state will lie in the correct interval
+   x_shrunk = x
+   while x_shrunk not in Interval[freq[s]*t,2*freq[s]*t - 1]:
+       out_bits.append(x%2)
+       x = x//2
+   return x_shrunk, out_bits
+
+####### Noew/Simplified shrink_state func ############
+def shrink_state(x):
+   # initialize the output bitarray
+   out_bits = BitArray()
+
+   # shrink state until we are sure the encoded state will lie in the correct interval
+   while rans_base_encode_step(x,s) not in Interval[freq[s]*t,2*freq[s]*t - 1]:
+       out_bits.append(x%2)
+       x = x//2
+   x_shrunk = x
+   return x_shrunk, out_bits
 ```
