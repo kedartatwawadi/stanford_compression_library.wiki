@@ -467,7 +467,7 @@ The decoder starts by retrieving the final state by reading `num_state_bits` bit
 
 ```python
 
-def shrink_state(x):
+def shrink_state(x,s):
     # TODO
     # reduce the state x -> x_shrunk
    return x_shrunk, out_bits
@@ -483,7 +483,7 @@ def encode_step(x,s):
 ```
 Any thoughts Vishnu?
 
-**Vishnu:** Hmm, lets look at the `encode_step` function. We still have the `rans_base_encode_step(x_shrunk,s)` call as before; but before this base encode step, we seem to modify the state `x -> x_shrunk` using the `shrink_state(x)` function call, which as the name suggests is probably making the state smaller. 
+**Vishnu:** Hmm, lets look at the `encode_step` function. We still have the `rans_base_encode_step(x_shrunk,s)` call as before; but before this base encode step, we seem to modify the state `x -> x_shrunk` using the `shrink_state(x,s)` function call, which as the name suggests is probably making the state smaller. 
 
 I think I understand intuitively what is happening: We know that the input state `x` to `encode_step` lies in the range `[L,H]`. We also know that typically `rans_base_encode_step` increases the state; Thus, to ensure `x_next` lies in `[L,H]`, we shrink `x -> x_shrunk` beforehand.  
 
@@ -498,7 +498,7 @@ As we will see, the `shrink_state` function basically tries to do this, in the s
 
 
 ```python
-def shrink_state(x):
+def shrink_state(x,s):
    # initialize the output bitarray
    out_bits = BitArray()
 
@@ -668,7 +668,7 @@ def rans_base_encode_step(x,s):
    x_next = (x//freq[s])*M + cumul[s] + x%freq[s]
    return x_next
 
-def shrink_state(x):
+def shrink_state(x,s):
    # initialize the output bitarray
    out_bits = BitArray()
 
@@ -842,7 +842,7 @@ L = M*t
 H = 2*L - 1
 
 
-def shrink_state(x):
+def shrink_state(x,s):
    # initialize the output bitarray
    out_bits = BitArray()
 
@@ -884,7 +884,7 @@ L = M*t
 H = b_factor*L - 1 
 
 
-def shrink_state(x):
+def shrink_state(x,s):
    # initialize the output bitarray
    out_bits = BitArray()
 
@@ -1121,14 +1121,14 @@ def get_expand_state_num_bits(x_shrunk):
 
 # define the tables
 rans_base_decode_table_s = {} # stores s
-rans_base_decode_table_x_prev = {} # stores x_prev
+rans_base_decode_table_x_shrunk = {} # stores x_shrunk
 expand_state_num_bits = {} # stores num_bits to read from bitstream
 
 # fill the tables
 for x in Interval[L,H]:
-    s, x_prev = rans_base_decode_step(x)
+    s, x_shrunk = rans_base_decode_step(x)
     rans_base_decode_table_s[x] = s
-    rans_base_decode_table_x_prev[x] = x_prev
+    rans_base_decode_table_x_shrunk[x] = x_shrunk
 
 for s in Alphabet:
     for x_shrunk in Interval[freq[s], 2*freq[s] - 1]:
@@ -1139,7 +1139,7 @@ for s in Alphabet:
 def decode_step_cached(x, enc_bitarray):
     # decode s, retrieve prev state
     s = rans_base_decode_table_s[x]
-    x_shrunk = rans_base_decode_table_x_prev[x]
+    x_shrunk = rans_base_decode_table_x_shrunk[x]
 
     # expand back x_shrunk to lie in Interval[L,H]
     num_bits_step = expand_state_num_bits[x_shrunk]
@@ -1155,7 +1155,7 @@ That's it! this completes the `cached rANS` decoder. Let's also analyse how big 
 ```python
 M = 2^r, L = M, H = 2L - 1
 rans_base_decode_table_s #M rows, stores symbol s in Alphabet
-rans_base_decode_table_x_prev #M rows, stores state x_prev in [L,H]
+rans_base_decode_table_x_shrunk #M rows, stores state x_shrunk <= H
 expand_state_num_bits  #M rows, stores num_bits (integer <= r)
 ```
 So, the decoding lookup tables are reasonable in terms of size! for `M = 2^16`, the size of the table is `~200KB` which is not bad!
@@ -1165,21 +1165,6 @@ Does that make sense?
 **Mahesh:** Nice! Yes, it does make lot of sense. I believe the construction for `L = M*t` for a general `t` is also similar. We still need to assume `M = 2^r` for our caching to work I suppose. 
 
 **Brahma:** Thats right Mahesh! `M=2^r` does simplify things quite a bit. As we will see, it will also simplify the `encode_step` caching. Do you want to try *caching* the encoding? 
-
-**Mahesh:** Sure, let me give it a shot. 
-
-
-Lets think about caching the `encode_step` function as is: essentially it is a mapping from 
-```python
-x in [L,H] #of size R 
-s in alphabet #of size A 
-
-TO x_next, out_bits
-```
-Thus, we need to build a lookup table with `M*A` rows, each row having two entries: `x_next, out_bits`. For typical use cases, `A = 256`, `M = 2^16`, the table is going to have `2^24` rows. Assuming that each row consisting of `x_state, out_bits` takes `2 bytes` to store, this would correspond to a lookup table of size at least `32MB`, which is quite significant. 
-
-Lets
-
 
 **Mahesh:** Yes, let me take a stab: Lets start by writing the `encode_step` function structure again: 
 
@@ -1215,11 +1200,11 @@ H = 2L-1 = 111111b
 ```
 and so the state `x` always looks like `1zzzzzb` where `z` is any bit. If you recall, the `shrink_state` function basically streams out the lower bits of the state `x`, until it is in the `Interval[freq[s], 2*freq[s] - 1]`. 
 
-Now, lets say, `freq[s] <= 2^e < (2*freq[s] - 1)`. Then we know the following: 
-1. For any `x_shrunk in [2^e, 2*2^e - 1]`, we need to output `r-e` bits. 
-2. For any `x_shrunk in [2^{e-1}, 2*2^{e-1} - 1]`, we need to output `r-e+1` bits. 
+Now, lets say, `freq[s] <= 2^y < (2*freq[s] - 1)`. Then we know the following: 
+1. For any `x_shrunk in [2^y, 2*2^y - 1]`, we need to output `r-e` bits. 
+2. For any `x_shrunk in [2^{y-1}, 2*2^{y-1} - 1]`, we need to output `r-e+1` bits. 
 
-Note that there can be one and only one integer `e` satisfying the condition. Also, note that due to the size of the interval `[Freq[s], 2*freq[s] - 1]`, we eeither output `r-e` or `r-e+1` bits, no other scenario can occur. This should help us simplify the `shrink_state` function as follows: 
+Note that there can be one and only one integer `y` satisfying the condition. Also, note that due to the size of the interval `[Freq[s], 2*freq[s] - 1]`, we eeither output `r-y` or `r-y+1` bits, no other scenario can occur. This should help us simplify the `shrink_state` function as follows: 
 
 ```python
 M = 2^r
@@ -1227,26 +1212,116 @@ L = M
 H = 2L - 1
 
 ####### Original shrink_state func ############
-def shrink_state(x):
-   # initialize the output bitarray
-   out_bits = BitArray()
+def shrink_state(x,s):
+    # initialize the output bitarray
+    out_bits = BitArray()
 
-   # shrink state until we are sure the encoded state will lie in the correct interval
-   x_shrunk = x
-   while x_shrunk not in Interval[freq[s]*t,2*freq[s]*t - 1]:
-       out_bits.append(x%2)
-       x = x//2
-   return x_shrunk, out_bits
+    # shrink state until we are sure the encoded state will lie in the correct interval
+    x_shrunk = x
+    while x_shrunk not in Interval[freq[s]*t,2*freq[s]*t - 1]:
+        out_bits.append(x%2)
+        x = x//2
+    return x_shrunk, out_bits
 
-####### Noew/Simplified shrink_state func ############
-def shrink_state(x):
-   # initialize the output bitarray
-   out_bits = BitArray()
+####### New/Simplified shrink_state func ############
+def shrink_state(x,s):
+    # calculate the power of 2 lying in [freq[s], 2freq[s] - 1]
+    y = ceil(log2(freq[s]))
+    thresh = 2**y
 
-   # shrink state until we are sure the encoded state will lie in the correct interval
-   while rans_base_encode_step(x,s) not in Interval[freq[s]*t,2*freq[s]*t - 1]:
-       out_bits.append(x%2)
-       x = x//2
-   x_shrunk = x
-   return x_shrunk, out_bits
+    num_out_bits = r - y
+    if x < thresh:
+        num_out_bits += 1
+    
+    x_shrunk = x >> num_out_bits
+    out_bits = to_binary(x)[-num_out_bits:]
+             
+    return x_shrunk, out_bits
 ```
+
+The new `shrink_state` much more amenable to caching. We can just cache the `y, thresh` values for each symbol `s`. This completes the `encode_step` caching. The full pseudo-code is as follows: 
+
+```python
+M = 2^r
+L = M
+H = 2L - 1
+
+def rans_base_encode_step(x_shrunk,s):
+    ...
+    return x_next
+
+def shrink_state_num_out_bits_base(s):
+    # calculate the power of 2 lying in [freq[s], 2freq[s] - 1]
+    y = ceil(log2(freq[s]))
+    return y
+
+### build the tables ###
+# NOTE: this is a one time thing which can be done at the beginning of encoding
+# or at compile time
+
+base_encode_step_table = {} #M rows, each storing x_next in [L,H]
+for s in Alphabet:
+    for x_shrunk in Interval[freq[s], 2*freq[s] - 1]:
+        base_encode_step_table[x_shrunk, s] = rans_base_encode_step(x_shrunk,s)
+
+shrink_state_num_out_bits_base = {} #stores the exponent y values as described above
+shrink_state_thresh = {} # stores the thresh values
+for s in Alphabet:
+    shrink_state_num_out_bits_base[s] = shrink_state_num_out_bits_base(s)
+    shrink_state_thresh[s] = 2**shrink_state_num_out_bits_base[s]
+
+### the cached encode_step ########
+def encode_step_cached(x,s):
+    # shrink state x before calling base encode
+    num_out_bits = shrink_state_num_out_bits_base[s]
+    if x < shrink_state_thresh[y]:
+        num_out_bits += 1
+    x_shrunk = x >> num_out_bits
+    out_bits = to_binary(x)[-num_out_bits:]
+
+    # perform the base encoding step
+    x_next = base_encode_step_table[x_shrunk,s]
+   
+    return x_next, out_bits
+```
+
+**Brahma:** Very good Mahesh! That is quite precise. Lets again take a minute to see how much memory do our encoding lookup tables take:
+
+```python
+M = 2^r, L = M, H = 2L - 1
+base_encode_step_table = {} #M rows, each storing x_next in [L,H]
+shrink_state_num_out_bits_base = {} # A rows (alphabet size) each storing the base num_bits <= r
+shrink_state_thresh = {} # A rows (alphabet size) storing an integer <= H
+```
+For an alphabet size of `256`, this takes around `100KB` which is quite reasonable. Note that the cached version of the encoding is a bit slow as compared with the decoding, as we need to do a comparison, but it is not bad at all. 
+
+**Vishnu:** Thanks Brahma! Is the `cached rANS` another name for `tANS` or the `table ANS`? Intuitively the name makes sense, considering all we are now during encoding and decoding is access the lookup tables!
+
+**Brahma:** You are right Vishnu! In fact `cached rANS`, the way in we have discussed is in fact on variant of the table ANS, the `tANS`. So, in a way `tANS` is a *family* of table-based encoders/decoders which have the exact same `decode_step_cached` and `encode_step_cached` functions. The main difference between them is how the lookup tables are filled. 
+
+For example, if you look at the lookup tables we have, the only constraint we have for the encode table `base_encode_step_table` and the decode tables `rans_base_decode_table_s`, `rans_base_decode_table_x_shrunk` is that they need to be inverses of each other. 
+
+```python
+base_encode_step_table[x_shrunk, s] = x
+
+# implies that
+s = rans_base_decode_table_s[x]
+x_shrunk = rans_base_decode_table_x_shrunk[x]
+```
+We can for example, permute the values in the tables, ensuring that they are inverses, and that will give us another `tANS` encoder/decoder. 
+
+**Vishnu:** Is there a particular permutation of these tables which is the *optimal* tANS? 
+
+**Brahma:** As you can imagine, all of these `tANS` encoders have subtle differences in their compression performance. A more in-depth analysis on `tANS` and which permutations should one choose is discussed in great detail by Yann and Charles: 
+
+***
+
+*This brings us to the end of our discussion on the Asymmetric Numeral Systems. Hope you enjoyed the discussion! In case you are interested in learning more, here is a curated list of references*
+
+1. [Original Paper](https://arxiv.org/abs/0902.0271): Although the algorithms are great, I unfortunately found it difficult to follow the paper. Still, it might be good to skim through it, as everything we discussed is in there (in some form)
+2. [Fabian Giesen's Blog](https://fgiesen.wordpress.com/2014/02/02/rans-notes/): Great blog + implementation focused on `rANS`. the seqeunce of articles also illustrates some brilliant tricks in code speed optimizations to make `rANS` fast. 
+3. [Charles Bloom's Blog](https://cbloomrants.blogspot.com/2014/02/02-18-14-understanding-ans-conclusion.html): Great sequence of articles again. We borrow quite a few things (including the examples) from here. It contains more in-depth discussion of different variants `tANS` among other things
+4. [Yann Collet's Blog](http://fastcompression.blogspot.com/2013/12/finite-state-entropy-new-breed-of.html): A sequence of articles discussing `tANS` from a totally different perspective, which connects `tANS` with Huffman coding and unifies them under a single framework. Very illuminating! 
+
+**TODO: Add links to theoretical works on ANS**
+
