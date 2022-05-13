@@ -1201,10 +1201,10 @@ H = 2L-1 = 111111b
 and so the state `x` always looks like `1zzzzzb` where `z` is any bit. If you recall, the `shrink_state` function basically streams out the lower bits of the state `x`, until it is in the `Interval[freq[s], 2*freq[s] - 1]`. 
 
 Now, lets say, `freq[s] <= 2^y < (2*freq[s] - 1)`. Then we know the following: 
-1. For any `x_shrunk in [2^y, 2*2^y - 1]`, we need to output `r-e` bits. 
-2. For any `x_shrunk in [2^{y-1}, 2*2^{y-1} - 1]`, we need to output `r-e+1` bits. 
+1. For any `x_shrunk in [2^y, 2*2^y - 1]`, we need to output `r+1-e` bits. 
+2. For any `x_shrunk in [2^{y-1}, 2*2^{y-1} - 1]`, we need to output `r+2-e` bits. 
 
-Note that there can be one and only one integer `y` satisfying the condition. Also, note that due to the size of the interval `[Freq[s], 2*freq[s] - 1]`, we eeither output `r-y` or `r-y+1` bits, no other scenario can occur. This should help us simplify the `shrink_state` function as follows: 
+Note that there can be one and only one integer `y` satisfying the condition. Also, note that due to the size of the interval `[Freq[s], 2*freq[s] - 1]`, we either output `r+1-y` or `r+2-y` bits, no other scenario can occur. This should help us simplify the `shrink_state` function as follows: 
 
 ```python
 M = 2^r
@@ -1227,10 +1227,9 @@ def shrink_state(x,s):
 def shrink_state(x,s):
     # calculate the power of 2 lying in [freq[s], 2freq[s] - 1]
     y = ceil(log2(freq[s]))
-    thresh = 2**y
-
-    num_out_bits = r - y
-    if x < thresh:
+    num_out_bits = r+1 - y
+    thresh = freq[s] << (num_out_bits+1)
+    if x >= thresh:
         num_out_bits += 1
     
     x_shrunk = x >> num_out_bits
@@ -1253,7 +1252,7 @@ def rans_base_encode_step(x_shrunk,s):
 def shrink_state_num_out_bits_base(s):
     # calculate the power of 2 lying in [freq[s], 2freq[s] - 1]
     y = ceil(log2(freq[s]))
-    return y
+    return r + 1 - y
 
 ### build the tables ###
 # NOTE: this is a one time thing which can be done at the beginning of encoding
@@ -1268,13 +1267,13 @@ shrink_state_num_out_bits_base = {} #stores the exponent y values as described a
 shrink_state_thresh = {} # stores the thresh values
 for s in Alphabet:
     shrink_state_num_out_bits_base[s] = shrink_state_num_out_bits_base(s)
-    shrink_state_thresh[s] = 2**shrink_state_num_out_bits_base[s]
+    shrink_state_thresh[s] = freq[s] << (shrink_state_num_out_bits_base[s] + 1)
 
 ### the cached encode_step ########
 def encode_step_cached(x,s):
     # shrink state x before calling base encode
     num_out_bits = shrink_state_num_out_bits_base[s]
-    if x < shrink_state_thresh[y]:
+    if x >= shrink_state_thresh[y]:
         num_out_bits += 1
     x_shrunk = x >> num_out_bits
     out_bits = to_binary(x)[-num_out_bits:]
