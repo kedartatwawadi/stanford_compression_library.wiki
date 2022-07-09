@@ -138,7 +138,7 @@ Notice that our compressor is using `log_2(10) = log_2(1/10)`, which validates t
 ```python
 prob[s] = freq[s]/M
 ```
-where `M = freq[0] + freq[1] + ... + freq[9]`, i.e. the sum of frequencies of all symbols. Here `freq[s]` is also called the "Frequency" of symbol `s`. Lets also define `cumul[s]`, the cumulative frequency. i.e: 
+where `M = freq[0] + freq[1] + ... + freq[9]`, i.e. the sum of frequencies of all symbols (also called as Range Factor). Here `freq[s]` is also called the "Frequency" of symbol `s`. Lets also define `cumul[s]`, the cumulative frequency. i.e: 
 ```python
 cumul[0] = 0
 cumul[1] = freq[0]
