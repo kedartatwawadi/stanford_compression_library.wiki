@@ -504,7 +504,7 @@ def shrink_state(x,s):
 
    # shrink state until we are sure the encoded state will lie in the correct interval
    while rans_base_encode_step(x,s) not in Interval[L,H]:
-       out_bits.append(x%2)
+       out_bits.prepend(x%2)
        x = x//2
    x_shrunk = x
    return x_shrunk, out_bits
@@ -674,7 +674,7 @@ def shrink_state(x,s):
 
    # shrink state until we are sure the encoded state will lie in the correct interval
    while rans_base_encode_step(x,s) not in Interval[freq[s]*t,2*freq[s]*t - 1]:
-       out_bits.append(x%2)
+       out_bits.prepend(x%2)
        x = x//2
    x_shrunk = x
    return x_shrunk, out_bits
@@ -848,7 +848,7 @@ def shrink_state(x,s):
 
    # shrink state until we are sure the encoded state will lie in the correct interval
    while rans_base_encode_step(x,s) not in Interval[freq[s]*t,2*freq[s]*t - 1]:
-       out_bits.append(x%2)
+       out_bits.prepend(x%2)
        x = x//2
    x_shrunk = x
    return x_shrunk, out_bits
@@ -892,7 +892,7 @@ def shrink_state(x,s):
     x_shrunk = x
 
    while rans_base_encode_step(x,s) not in Interval[freq[s]*t,b_factor*freq[s]*t - 1]:
-       out_bits.append(x%b_factor)
+       out_bits.prepend(x%b_factor)
        x = x//b_factor
    x_shrunk = x
    return x_shrunk, out_bits
@@ -1219,7 +1219,7 @@ def shrink_state(x,s):
     # shrink state until we are sure the encoded state will lie in the correct interval
     x_shrunk = x
     while x_shrunk not in Interval[freq[s]*t,2*freq[s]*t - 1]:
-        out_bits.append(x%2)
+        out_bits.prepend(x%2)
         x = x//2
     return x_shrunk, out_bits
 
