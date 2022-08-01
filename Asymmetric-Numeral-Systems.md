@@ -607,7 +607,7 @@ Then, `Interval[L,H]` should be large enough so that for all `x_0 in Interval[L,
 
 ```python
 start -> x_0
-expand_op -> x_i = x_{i-1} + bit
+expand_op -> x_i = 2*x_{i-1} + bit
 ```
 The `Interval[L,H]` should be small enough so that there is at max a single `i` for which `x_i in Interval[L,H]`. 
 
