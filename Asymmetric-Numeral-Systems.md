@@ -1201,8 +1201,8 @@ H = 2L-1 = 111111b
 and so the state `x` always looks like `1zzzzzb` where `z` is any bit. If you recall, the `shrink_state` function basically streams out the lower bits of the state `x`, until it is in the `Interval[freq[s], 2*freq[s] - 1]`. 
 
 Now, lets say, `freq[s] <= 2^y < (2*freq[s] - 1)`. Then we know the following: 
-1. For any `x_shrunk in [2^y, 2*2^y - 1]`, we need to output `r+1-e` bits. 
-2. For any `x_shrunk in [2^{y-1}, 2*2^{y-1} - 1]`, we need to output `r+2-e` bits. 
+1. For any `x_shrunk in [2^y, 2*2^y - 1]`, we need to output `r+1-y` bits. 
+2. For any `x_shrunk in [2^{y-1}, 2*2^{y-1} - 1]`, we need to output `r+2-y` bits. 
 
 Note that there can be one and only one integer `y` satisfying the condition. Also, note that due to the size of the interval `[Freq[s], 2*freq[s] - 1]`, we either output `r+1-y` or `r+2-y` bits, no other scenario can occur. This should help us simplify the `shrink_state` function as follows: 
 
