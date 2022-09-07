@@ -38,12 +38,93 @@ The directory structure for the library is as follows:
 ```
 
 The directories are self-explanatory, but here are some more details:
-- `/core`: This contains the core part of the library which is common to almost all compressors. For eg: classes to represent input data, encoded bitarrays, Encoders, Decoders
-- `/compressors`: This includes compressors implemented natively in SCL. 
-- `/external_compressors`: SCL-like interface to external compressors (such as `zlib` etc.) 
-- `/utils`: general utility functions for debugging, bitarray manipulation, testing etc. 
+- [/core](https://github.com/kedartatwawadi/stanford_compression_library/tree/main/core): This contains the core part of the library which is common to almost all compressors. For eg: classes to represent input data, encoded bitarrays, Encoders, Decoders
+- [/compressors](https://github.com/kedartatwawadi/stanford_compression_library/tree/main/compressors): This includes compressors implemented natively in SCL. 
+- [/external_compressors](https://github.com/kedartatwawadi/stanford_compression_library/tree/main/external_compressors): SCL-like interface to external compressors (such as `zlib` etc.) 
+- [/utils](https://github.com/kedartatwawadi/stanford_compression_library/tree/main/utils): general utility functions for debugging, bitarray manipulation, testing etc. 
 
 ## The `core` library
 
 the core library implements all the basic frameworks and classes common to all compressors. We elaborate them below: 
-1. [DataBlock](core/data_block.py): 
+1. [DataBlock](https://github.com/kedartatwawadi/stanford_compression_library/blob/main/core/data_block.py): The encoders and decoders in SCL operate on blocks of data. Each input block is of type `DataBlock`. The `DataBlock` can be thought of as a thin wrapper around a list of input symbols. Lets take a look at the [class definition](https://github.com/kedartatwawadi/stanford_compression_library/blob/3f23a12a1641175bf8effe57706ae5dcac5887ca/core/data_block.py#L6):
+
+```python
+class DataBlock:
+    """
+    wrapper around a list of symbols.
+    The class is a wrapper around a list of symbols (self.data_list). The data_block is typically used
+    to represent input to the data encoders (or output from data decoders)
+    Some utility functions (useful generally for compression) implemented are:
+    - size
+    - alphabet
+    - empirical_distribution
+    - entropy
+    """
+
+    def __init__(self, data_list: List):
+        self.data_list = data_list
+
+    @property
+    def size(self):
+        return len(self.data_list)
+    ...
+```
+
+As you can see, the main data is stored in the `self.data_list` attribute, the other functions are helper functions which are useful in multiple places in the code. 
+
+One useful think in the SCL is that unit tests are present in the same file at the bottom, and are very useful as usage examples. For example, lets take a look at the [tests for DataBlock](https://github.com/kedartatwawadi/stanford_compression_library/blob/3f23a12a1641175bf8effe57706ae5dcac5887ca/core/data_block.py#L110)
+
+```
+def test_data_block_basic_ops():
+    """checks basic operations for a DataBlock"""
+    data_list = [0, 1, 0, 0, 1, 1]
+
+    # create data block object
+    data_block = DataBlock(data_list)
+
+    # check size
+    assert data_block.size == 6
+
+    # check counts
+    counts_dict = data_block.get_counts(order=0)
+    assert counts_dict[0] == 3
+    ...
+``` 
+
+2. [DataEncoder and DataDecoder](https://github.com/kedartatwawadi/stanford_compression_library/blob/main/core/data_encoder_decoder.py): Any compressor consists of an Encoder and a Decoder. the encoder maps input symbols to bits while the decoder does the reverse mapping (bits to output symbols). In case of SCL, all encoders are subclasses of `DataEncoder` and all decoders are subclasses of `DataDecoder`. Let's take a look at the class definitions to understand better: 
+
+```python
+class DataEncoder(abc.ABC):
+    ...
+    def encode_block(self, data_block: DataBlock):
+        """Abstract class to encode a given block of data
+        Subclassing encoders need to mainly implement this method
+        Args:
+            data_block (DataBlock): input data_block
+        Returns:
+            encoded_bitarray (BitArray): the encoded bitarray
+        """
+        # return encoded_bitarray
+        raise NotImplementedError
+    ...
+
+
+class DataDecoder(abc.ABC):
+    ...
+    def decode_block(self, bitarray: BitArray):
+        """abstract function to decode one encoded_bitarray
+        subclassing decoders mainly need to only implement this function.
+        Args:
+            bitarray (BitArray): input encoded bitarray
+        Returns:
+            decoded_block (DataBlock), num_bits_consumed (int): returns the decoded data and how many bits were used
+            the num_bits_consumed can be used appropriately if the encoded bitarray contains encoded bits from more than one encoders
+        """
+
+        # return decoded_block, num_bits_consumed
+        raise NotImplementedError
+   ...
+```
+For now let's focus on the `encode_block` and `decode_block` member functions. The `DataEncoder` maps input `DataBlock` to a `BitArray`. 
+
+
