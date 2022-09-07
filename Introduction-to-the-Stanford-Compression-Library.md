@@ -45,3 +45,5 @@ The directories are self-explanatory, but here are some more details:
 
 ## The `core` library
 
+the core library implements all the basic frameworks and classes common to all compressors. We elaborate them below: 
+1. [DataBlock](core/data_block.py): 
