@@ -74,7 +74,7 @@ As you can see, the main data is stored in the `self.data_list` attribute, the o
 
 One useful think in the SCL is that unit tests are present in the same file at the bottom, and are very useful as usage examples. For example, lets take a look at the [tests for DataBlock](https://github.com/kedartatwawadi/stanford_compression_library/blob/3f23a12a1641175bf8effe57706ae5dcac5887ca/core/data_block.py#L110)
 
-```
+```python
 def test_data_block_basic_ops():
     """checks basic operations for a DataBlock"""
     data_list = [0, 1, 0, 0, 1, 1]
@@ -97,13 +97,7 @@ def test_data_block_basic_ops():
 class DataEncoder(abc.ABC):
     ...
     def encode_block(self, data_block: DataBlock):
-        """Abstract class to encode a given block of data
-        Subclassing encoders need to mainly implement this method
-        Args:
-            data_block (DataBlock): input data_block
-        Returns:
-            encoded_bitarray (BitArray): the encoded bitarray
-        """
+        ...
         # return encoded_bitarray
         raise NotImplementedError
     ...
@@ -112,19 +106,17 @@ class DataEncoder(abc.ABC):
 class DataDecoder(abc.ABC):
     ...
     def decode_block(self, bitarray: BitArray):
-        """abstract function to decode one encoded_bitarray
-        subclassing decoders mainly need to only implement this function.
-        Args:
-            bitarray (BitArray): input encoded bitarray
-        Returns:
-            decoded_block (DataBlock), num_bits_consumed (int): returns the decoded data and how many bits were used
-            the num_bits_consumed can be used appropriately if the encoded bitarray contains encoded bits from more than one encoders
-        """
-
+        ...
         # return decoded_block, num_bits_consumed
         raise NotImplementedError
    ...
 ```
-For now let's focus on the `encode_block` and `decode_block` member functions. The `DataEncoder` maps input `DataBlock` to a `BitArray`. 
+For now let's focus on the `encode_block` and `decode_block` member functions, which are inverses of each other. The `encode_block` function of `DataEncoder` maps input `DataBlock` to a `BitArray`, while the `decode_block` function of `DataDecoder` does the reverse. Note that `decode_block` also returns the `num_bits_consumed`. This is useful as the input `BitArray` might contain bits written by other encoders, and so the `decode_block` might not consume all the bits. We will see how this is useful in combining multiple encoders. 
+
+The `encode_block` and `decode_block` functions are the core logic of any compressor, and is usually the only part subclassing encoders/decoders need to implement. Here is an example of the  
+
+We will also return to `DataEncoder, DataDecoder` later to discuss the other member functions (`encode`, `decode`, `encode_file`... etc.) 
+
+3. [DataStream](https://github.com/kedartatwawadi/stanford_compression_library/blob/main/core/data_stream.py): As of 
 
 
