@@ -121,7 +121,7 @@ Let me even put this thumb-rule in a box to emphasize:
 ```
 avg. optimal bits for a symbol s = log_2 (1/prob[s])
 ```
-Notice that our compressor is using `log_2(10) = log_2(1/10)`, which validates the fact that our compressor is optimal if our symbols have probability `1/10`, but otherwise it is not. 
+Notice that our compressor is using `log_2(10) = log_2(1/0.1)`, which validates the fact that our compressor is optimal if our symbols have probability `1/10`, but otherwise it is not. 
 
 **Vishnu:** Thats a very useful thumb rule. I think our compressor will be "fixed" if the `encode_step` increases the state `x` as:
 `x_next ~ x* (1/prob[s])`. In that case, effectively our symbol s is using `log_2(1/prob[s])` bits. 
