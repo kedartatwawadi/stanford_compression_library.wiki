@@ -117,6 +117,3 @@ The `encode_block` and `decode_block` functions are the core logic of any compre
 
 We will also return to `DataEncoder, DataDecoder` later to discuss the other member functions (`encode`, `decode`, `encode_file`... etc.) 
 
-3. [DataStream](https://github.com/kedartatwawadi/stanford_compression_library/blob/main/core/data_stream.py): As of 
-
-
